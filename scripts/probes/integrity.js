@@ -18,12 +18,27 @@ export async function applyPseudoLocalization(page) {
       const match = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!match || !match[2]) return text;
       const [, lead, core, trail] = match;
-      // Preserve interpolation placeholders ({var}, {{var}}, ${var}, %s, %d) untouched during pseudo-loc
-      const tokenRe = /(\{\{\s*[a-zA-Z0-9_.]+\s*\}\}|\{[a-zA-Z_][a-zA-Z0-9_.]*\}|\$\{[a-zA-Z_][a-zA-Z0-9_.]*\}|(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b)/g;
-      const accented = core
-        .split(tokenRe)
-        .map((part, idx) => (idx % 2 === 1 ? part : part.replace(/[aeiouAEIOU]/g, (ch) => MAP[ch] || ch)))
-        .join('');
+      // Preserve placeholders so the later integrity probe can still detect them.
+      const tokenRe = /\{\{\s*[a-zA-Z0-9_.]+\s*\}\}|\$?\{[a-zA-Z_][a-zA-Z0-9_.]*\}|(\{[a-zA-Z_][a-zA-Z0-9_.]*\s*,\s*(?:plural|select|selectordinal|number|date|time)\b)|(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b/g;
+      const accent = (value) => value.replace(/[aeiouAEIOU]/g, (ch) => MAP[ch]);
+      let accented = '';
+      let offset = 0;
+      for (let token; (token = tokenRe.exec(core));) {
+        accented += accent(core.slice(offset, token.index));
+        let end = tokenRe.lastIndex;
+        if (token[1]) {
+          let depth = 1;
+          // ICU selectors can have nested branches. Preserve the entire span.
+          while (end < core.length && depth > 0) {
+            if (core[end] === '{') depth++;
+            if (core[end] === '}') depth--;
+            end++;
+          }
+        }
+        accented += core.slice(token.index, end);
+        offset = tokenRe.lastIndex = end;
+      }
+      accented += accent(core.slice(offset));
       const padLen = Math.min(18, Math.max(2, Math.ceil(core.length * 0.35)));
       const pad = 'ẽ'.repeat(padLen);
       return `${lead}[!! ${accented} ${pad} !!]${trail}`;
@@ -97,8 +112,24 @@ export async function runIntegrityProbe(page, options = {}) {
       /(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b/
     ];
 
-    const RTL_SCRIPT_REGEX = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
-    const RTL_LOCALES = new Set(['ar', 'he', 'fa', 'ur', 'ps', 'sd', 'ug', 'yi']);
+    const directionSample = document.createElement('bdi');
+    directionSample.dir = 'auto';
+
+    function startsWithRtlText(text) {
+      // Use HTML's first-strong direction algorithm on a detached element.
+      directionSample.textContent = text;
+      return directionSample.matches(':dir(rtl)');
+    }
+
+    function isRtlLocale(tag) {
+      try {
+        const parsed = new Intl.Locale(tag);
+        return (parsed.getTextInfo?.() ?? parsed.textInfo).direction === 'rtl';
+      } catch (error) {
+        if (error instanceof RangeError) return false;
+        throw error;
+      }
+    }
 
     function getSelector(el) {
       if (el.id) return `#${CSS.escape(el.id)}`;
@@ -198,9 +229,7 @@ export async function runIntegrityProbe(page, options = {}) {
       inspectString(docTitle, document.head, 'title', { x: 0, y: 0, width: 0, height: 0 }, 'document.title');
     }
 
-    const docIsRtl =
-      (document.documentElement.getAttribute('dir') || '').toLowerCase() === 'rtl' ||
-      window.getComputedStyle(document.documentElement).direction === 'rtl';
+    const docIsRtl = window.getComputedStyle(document.body || document.documentElement).direction === 'rtl';
 
     function collectAllElements(root, out = []) {
       for (const el of root.querySelectorAll('*')) {
@@ -214,8 +243,8 @@ export async function runIntegrityProbe(page, options = {}) {
     for (const el of els) {
       if (el instanceof SVGElement || el.closest('svg, [aria-hidden="true"], template, code, pre, kbd, samp')) continue;
       if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'OPTION', 'OPTGROUP'].includes(el.tagName)) continue;
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) continue;
       if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') continue;
 
       const rect = el.getBoundingClientRect();
@@ -234,7 +263,7 @@ export async function runIntegrityProbe(page, options = {}) {
       if (directText) {
         inspectString(directText, el, selector, rect);
 
-        if (RTL_SCRIPT_REGEX.test(directText) && style.direction !== 'rtl') {
+        if (style.direction !== 'rtl' && startsWithRtlText(el.innerText || directText)) {
           // On an already-RTL document, an inline RTL span inside an LTR citation is a minor bidi warning
           const severity = docIsRtl && style.display === 'inline' ? 'warning' : 'critical';
           issues.push({
@@ -264,22 +293,17 @@ export async function runIntegrityProbe(page, options = {}) {
       if (ariaLabel) inspectString(ariaLabel, el, selector, rect, 'aria-label');
     }
 
-    // Document-level RTL check when testing an RTL locale (skip in pseudo mode)
-    if (!pseudoMode && locale && RTL_LOCALES.has(locale.toLowerCase().split('-')[0])) {
-      const htmlDir = (document.documentElement.getAttribute('dir') || '').toLowerCase();
-      const bodyDir = (document.body?.getAttribute('dir') || '').toLowerCase();
-      const computedDir = window.getComputedStyle(document.body).direction;
-      if (htmlDir !== 'rtl' && bodyDir !== 'rtl' && computedDir !== 'rtl') {
-        issues.push({
-          probe: 'integrity',
-          code: 'MISSING_HTML_RTL_DIR',
-          severity: 'critical',
-          selector: 'html',
-          message: `Expected RTL locale "${locale}" requires <html dir="rtl">.`,
-          recommendation: `Set <html dir="rtl" lang="${locale}"> when rendering RTL locales.`,
-          rect: { x: 0, y: 0, width: Math.min(window.innerWidth, 400), height: 140 }
-        });
-      }
+    // Validate effective page direction, including CSS overrides of dir.
+    if (!pseudoMode && locale && isRtlLocale(locale) && !docIsRtl) {
+      issues.push({
+        probe: 'integrity',
+        code: 'MISSING_HTML_RTL_DIR',
+        severity: 'critical',
+        selector: 'html',
+        message: `Expected RTL locale "${locale}" but the document body renders left to right.`,
+        recommendation: `Set <html dir="rtl" lang="${locale}"> and check for styles or body attributes overriding its direction.`,
+        rect: { x: 0, y: 0, width: Math.min(window.innerWidth, 400), height: 140 }
+      });
     }
 
     return issues;

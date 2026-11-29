@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { startDemoServer } from './serve-demo.js';
 import { runQA } from './run-qa.js';
+import { runFontForensicsProbe } from './probes/font-forensics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUN_QA_PATH = path.resolve(__dirname, 'run-qa.js');
@@ -112,10 +113,28 @@ const customServer = http.createServer((req, res) => {
   <!-- U+0378 is unassigned. Private-use characters may have legitimate system glyphs. -->
   <p id="tofu-msg">Missing glyph: \u0378</p>
   <div id="shadow-host"></div>
+  <div style="opacity:0"><p id="hidden-copy" class="bad-cjk">locale.hidden.key {count} 日本語</p></div>
+  <div id="transparent-shadow" style="opacity:0"></div>
+  <div id="clipped-shadow" style="height:8px;overflow:hidden"></div>
+  <div style="visibility:hidden">
+    <button id="visible-under-hidden" style="visibility:visible;width:120px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden">Save your recently changed notification preferences</button>
+  </div>
+  <p id="font-marker" data-qa-font-id="app-owned">Application font attribution</p>
   <script>
     const host = document.getElementById('shadow-host');
     const sr = host.attachShadow({ mode: 'open' });
     sr.innerHTML = '<style>.sbtn{width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}</style><button id="shadow-btn" class="sbtn">Einstellungen speichern</button><p id="shadow-key">shadow.nav.title</p>';
+    const clippedButton = '<button style="position:relative;top:24px;width:90px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Einstellungen speichern</button>';
+    const transparent = document.getElementById('transparent-shadow').attachShadow({ mode: 'open' });
+    transparent.innerHTML = clippedButton.replace('<button', '<button id="transparent-shadow-btn"') + '<p id="transparent-shadow-key">hidden.widget.copy</p>';
+    const clipped = document.getElementById('clipped-shadow').attachShadow({ mode: 'open' });
+    clipped.innerHTML = clippedButton.replace('<button', '<button id="clipped-shadow-btn"');
+    const marker = document.getElementById('font-marker');
+    new MutationObserver(() => {
+      if (marker.getAttribute('data-qa-font-id') !== 'app-owned') {
+        marker.setAttribute('aria-label', 'frontend.marker.changed');
+      }
+    }).observe(marker, { attributes: true, attributeFilter: ['data-qa-font-id'] });
   </script>
   <button id="below-fold-btn" class="below-fold">Einstellungen speichern und fortfahren</button>
   <div>${footerRows}</div>
@@ -132,6 +151,27 @@ const customServer = http.createServer((req, res) => {
   <div class="card-stretch"><a id="stretch-overlay" class="stretched-link" href="#post" aria-label="Read post"></a><span id="card-ribbon" class="card-ribbon">NEW</span></div>
   <div class="cookie-banner"><p id="cookie-copy">Cookies notice</p><button id="cb-a" class="cb-btn-a">Accept</button><button id="cb-b" class="cb-btn-b">Deny</button></div>
 </body></html>`);
+    return;
+  }
+
+  if (reqUrl.pathname === '/pseudo-icu') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end('<!doctype html><html lang="en"><head><title>Cart</title></head><body><p id="icu-placeholder">Cart: {items, plural, one {One item} other {Many items}}</p><p id="formatted-copy">Cart: many items</p></body></html>');
+    return;
+  }
+
+  if (reqUrl.pathname === '/rtl-direction') {
+    const requested = reqUrl.searchParams.get('lang');
+    const lang = ['ar', 'ar-Latn', 'az-Arab'].includes(requested) ? requested : 'ar';
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(`<!doctype html><html lang="${lang}" dir="rtl"><head><title>Direction checks</title>
+      <style>body { direction:ltr; }</style></head><body>
+      <p id="mixed-contact">Contact: أحمد</p>
+      <p id="mixed-inline"><strong>Contact:</strong> أحمد</p>
+      <p id="arabic-digits">١٢٣</p>
+      <p id="rtl-copy">123 — مرحبًا بك في تطبيقنا</p>
+      <p id="rtl-fixed" dir="auto">123 — مرحبًا بك في تطبيقنا</p>
+      </body></html>`);
     return;
   }
 
@@ -255,6 +295,10 @@ try {
   assert.ok(advReport.issues.some((i) => i.selector === '#inactive-clamp' && i.code === 'VERTICAL_OVERFLOW'), 'An inactive clamp declaration must not hide real vertical clipping');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#stretch-overlay')), 'Empty stretched-link overlay must NOT false-positive as collision');
 
+  for (const selector of ['#hidden-copy', '#transparent-shadow-btn', '#transparent-shadow-key', '#clipped-shadow-btn', '#font-marker']) {
+    assert.ok(!advReport.issues.some((i) => i.selector.includes(selector)), `Unexpected finding on hidden or unchanged app content at ${selector}`);
+  }
+
   // MUST catch
   assert.ok(advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#cb-a') && i.selector.includes('#cb-b')), 'Must STILL catch collisions INSIDE the same fixed overlay');
   assert.ok(advReport.issues.some((i) => i.code === 'UNINTENDED_CJK_SERIF_FALLBACK' && i.selector === '#bad-cjk'), 'Must catch Hiragino Mincho ProN even after 95 Latin nodes');
@@ -268,6 +312,7 @@ try {
   assert.ok(advReport.issues.some((i) => i.code === 'ENCODING_CORRUPTION' && i.selector === '#mojibake-msg'), 'Must catch U+FFFD mojibake encoding corruption');
   assert.ok(advReport.issues.some((i) => i.code === 'MISSING_GLYPH_FALLBACK' && i.selector === '#tofu-msg'), 'Must detect the missing glyph for unassigned U+0378');
   assert.ok(!advReport.issues.some((i) => i.code === 'MISSING_GLYPH_FALLBACK' && i.selector === '#quote'), 'Supported CJK text must not be flagged as a missing glyph');
+  assert.ok(advReport.issues.some((i) => i.code === 'TEXT_TRUNCATED' && i.selector === '#visible-under-hidden'), 'CSS visibility override must leave the visible child eligible for overflow checks');
   assert.ok(advReport.issues.some((i) => i.code === 'TEXT_TRUNCATED' && i.selector === '#shadow-btn'), 'Must catch truncated button inside open Shadow DOM');
   assert.ok(advReport.issues.some((i) => i.code === 'LEAKED_I18N_KEY' && i.selector === '#shadow-key'), 'Must catch leaked i18n key inside open Shadow DOM');
 
@@ -279,6 +324,46 @@ try {
   const actualCrops = advReport.issues.filter((i) => Boolean(i.cropPath)).length;
   assert.equal(advReport.summary.cropsSaved, actualCrops, 'cropsSaved must match actual non-null cropPath count');
   console.log(`   -> Adversarial & below-the-fold crop assertions passed! (crop=${cropStat.size} bytes)`);
+
+  const pseudoIcuReport = await runQA({
+    url: new URL('/pseudo-icu', customUrl).href,
+    viewports: '1280x800',
+    pseudoLoc: true
+  });
+  const icuFindings = pseudoIcuReport.issues.filter((i) => i.code === 'UNRESOLVED_PLACEHOLDER');
+  assert.deepEqual(icuFindings.map((i) => i.selector), ['#icu-placeholder']);
+  assert.equal(icuFindings[0].textSample, '{items, plural, one {One item}');
+
+  // Check computed CSS direction and the writing system of each locale.
+  const directionReport = await runQA({
+    url: `${customUrl}/rtl-direction`,
+    viewports: '1280x800',
+    locales: 'ar,ar-Latn,az-Arab'
+  });
+  assert.deepEqual(
+    directionReport.issues.filter((i) => i.code === 'MISSING_HTML_RTL_DIR').map((i) => i.locale),
+    ['ar', 'az-Arab'],
+    'Document direction must reflect CSS overrides and explicit BCP 47 scripts'
+  );
+  assert.deepEqual(
+    directionReport.issues.filter((i) => i.code === 'MISSING_RTL_DIR').map((i) => i.selector),
+    ['#rtl-copy', '#rtl-copy', '#rtl-copy'],
+    'LTR mixed-script copy, Arabic digits, and properly isolated RTL paragraphs must not be flagged'
+  );
+
+  // A failed CDP enable operation must close the session and still surface the error.
+  let detached = false;
+  const failedCdp = {
+    async send(method) {
+      if (method === 'CSS.enable') throw new Error('CSS domain unavailable');
+    },
+    async detach() { detached = true; }
+  };
+  await assert.rejects(() => runFontForensicsProbe({
+    async evaluate() { return { htmlLang: 'en' }; },
+    context: () => ({ newCDPSession: async () => failedCdp })
+  }), /CSS domain unavailable/);
+  assert.ok(detached, 'A font probe that fails to initialize CDP must detach the session');
 
   // 4. Multi-locale matrix (query, path, cookie, storage) & CLI exit codes
   console.log('\n4) Testing multi-locale matrix (query/path/cookie/storage) & strict CLI validation...');
