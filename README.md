@@ -6,7 +6,7 @@
 
 Locale QA checks how web apps render text, handle input, preserve data, and complete user flows across locales. It uses Playwright and Chromium to run repeatable checks and produce reports you can use to investigate a failure and verify a fix.
 
-[繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
+[繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 ## Problems you can reproduce
 

@@ -6,7 +6,7 @@
 
 Locale QA は、言語や地域の設定によって、Web アプリの表示、入力、データ保存、ユーザー操作がどう変わるかを検証します。Playwright と Chromium でテストを繰り返し実行し、不具合の調査と修正後の確認に使えるレポートを生成します。
 
-[English](./README.md) · [繁體中文](./README.zh-TW.md)
+[English](./README.md) · [繁體中文](./README.zh-TW.md) · [한국어](./README.ko.md)
 
 ## 再現できる不具合
 
