@@ -20,6 +20,18 @@ export function formatBrowserError(error) {
   return firstLine;
 }
 
+export function describePageError(error) {
+  const rawName = typeof error?.name === 'string' ? error.name.trim() : '';
+  const name = rawName || 'Error';
+  const rawMessage = formatBrowserError(error);
+  const prefixed = rawName && !rawMessage.startsWith(`${rawName}:`) ? `${rawName}: ${rawMessage}` : rawMessage;
+  const message = prefixed.slice(0, 500);
+  const stackLines = typeof error?.stack === 'string' ? error.stack.split('\n') : [];
+  const firstFrame = stackLines.find((line) => /^\s*at\s+/.test(line))?.trim() ?? null;
+  const location = firstFrame ? firstFrame.slice(0, 300) : null;
+  return { name, message, ...(location ? { location } : {}) };
+}
+
 export async function bounded(operation, label, timeout = 30000) {
   const timer = new AbortController();
   try {

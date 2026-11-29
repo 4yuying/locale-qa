@@ -19,38 +19,44 @@ Use Locale QA to reproduce multilingual web regressions, identify the affected e
 
 ## Quick Start
 
-Install with `npm ci` and `npx playwright install chromium`. Run `npm run serve:demo` in a separate terminal for the demo commands below. The broken demo is expected to exit with status 1.
+Install inside the `locale-qa` checkout with `npm ci` and `npx playwright install chromium` (on Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`). Run `npm run serve:demo` in a separate terminal inside `locale-qa/` for the demo commands below. The broken demo is expected to exit with status `1`.
+
+When auditing a **separate application repository**, run `node /path/to/locale-qa/scripts/run-qa.js ... --json` from the target application directory so `--out`, `--crop-dir`, `--scenario-config`, and `--ime-config` resolve relative to the application checkout while stdout stays pure parseable JSON. Inside `locale-qa/`, use `node scripts/run-qa.js ... --json` or `npm run --silent qa -- ... --json` (avoid plain `npm run qa` with `--json`, because npm prints a command banner before stdout).
 
 ```bash
-# Single URL audit with 24px-padded element crops
-node scripts/run-qa.js \
-  --url "http://localhost:4173/broken.html" \
+# Single URL audit with 24px-padded element crops (pure JSON on stdout)
+node /path/to/locale-qa/scripts/run-qa.js \
+  --url "http://127.0.0.1:4173/broken.html" \
   --viewports "1280x800,390x844" \
   --crop-dir "./qa-crops" \
-  --out "./qa-report.json"
+  --out "./qa-report.json" \
+  --json
 
 # Multi-locale matrix audit (query | path | cookie | storage)
-node scripts/run-qa.js \
-  --url "http://localhost:5173" \
+node /path/to/locale-qa/scripts/run-qa.js \
+  --url "http://127.0.0.1:5173" \
   --locales "en,ja,zh-Hant,de,ar" \
   --locale-mode query \
   --locale-param lang \
   --viewports "1280x800,390x844" \
+  --ready-selector "#app-ready" \
   --crop-dir "./qa-crops" \
-  --out "./qa-report.json"
+  --out "./qa-report.json" \
+  --json
 
 # +35% pseudo-localization stress test
-node scripts/run-qa.js \
-  --url "http://localhost:4173/fixed.html" \
+node /path/to/locale-qa/scripts/run-qa.js \
+  --url "http://127.0.0.1:4173/fixed.html" \
   --pseudo-loc \
-  --out "./qa-pseudo-report.json"
+  --out "./qa-pseudo-report.json" \
+  --json
 ```
 
 ## Closed-Loop Repair Protocol
 
 Follow this exact priority order when fixing issues reported by `run-qa.js`:
 
-1. **Run the Probe & Read JSON First**: Execute `scripts/run-qa.js` and inspect `summary.criticalCount`, `matrix[]`, and `issues[]` (`LLQA-001`, `pixelBudget`, `recommendation`). Only open `issue.cropPath` when DOM metrics alone are ambiguous.
+1. **Run the Probe & Read Gate, Execution Errors, Coverage, and Issues First**: Execute `scripts/run-qa.js --json` and inspect `gate` (`status`, `exitCode`, `reason`), `executionErrors[]` (including uncaught JS `kind: "pageerror"` exceptions captured during navigation, readiness, and probe execution), `localeCoverage` / `ime.coverage` / `scenarios.coverage`, and `issues[]` (`LLQA-001`, `pixelBudget`, `recommendation`). Fix execution errors and uncaught page exceptions before layout tuning; ordinary `console.error()` logs do not trigger `execution_error`, and the page-error window covers only navigation, readiness, and probes (not arbitrary errors after the check completes). Only open `issue.cropPath` when DOM metrics alone are ambiguous.
 2. **Fix Defensive CSS First** (`geometry` issues):
    - Replace fixed `width` / `height` on text containers with `min-width` / `min-height` or `fit-content`.
    - Allow wrapping (`white-space: normal; overflow-wrap: anywhere;`) or flex wrapping (`flex-wrap: wrap; gap: ...`).
@@ -115,4 +121,6 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 
 - Exit `0` means the configured gate found no blocking result. Read `gate` for the applied threshold and exit code. Inspect `localeCoverage` and any IME or scenario coverage for the evidence actually collected. `not_run` with exit 0 means no completed optional check.
 - Exit `1` means findings reached the failure threshold or required coverage is missing.
-- Exit `2` means invalid arguments or configuration, or an execution error.
+- Exit `2` means invalid arguments or configuration, browser/network failure, readiness failure, or an uncaught page JavaScript error (`execution_error`). `--fail-on none` applies only to finding severity and never turns exit `2` into exit `0`.
+
+See [references/ci-integration.md](./references/ci-integration.md) for separate-repository usage, copyable agent prompts, and the GitHub Actions workflow example.

@@ -10,19 +10,23 @@ Companion written guide for the 2:30 tutorial video ([locale-qa-tutorial.mp4](./
 
 ### Prerequisites
 
-- **Node.js 22 or later**
-- A local checkout of the `locale-qa` repository
+- **Node.js 22 or later** and `git` (Locale QA runs from a repository checkout; do not assume a published npm package)
 - Note: the npm package name, CLI bin, and skill ID retain the name `locale-layout-qa` for compatibility with existing installations and scripts.
 
-### Step 1 — Install dependencies and Chromium
+### Step 1 — Clone, install dependencies, and install Chromium
 
-Run from the repository root:
+Clone the repository, enter `locale-qa/`, and install locked dependencies plus Chromium:
 
 ```bash
+git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
 npm ci
 npx playwright install chromium
 npm run qa -- --help
 ```
+
+- While `4yuying/locale-qa` is private, clone with authenticated GitHub access (for example `gh repo clone 4yuying/locale-qa`).
+- On Linux or CI runners, run `npx playwright install --with-deps chromium` and install CJK sans-serif fonts (`fonts-noto-cjk`).
 
 ### Step 2 — Start the built-in local demo server
 
@@ -50,13 +54,14 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 **Expected result:**
 
 - **Exit code `1`** — This is **expected** and confirms your installation is working: `broken.html` intentionally includes multilingual layout, CJK font, translation, and RTL defects.
-- Terminal output shows `Gate: failed (exit 1) — severity_threshold`, `Summary: 7 critical, 0 warning(s) across 1 run(s) (6 crop(s) saved)`, and `Page coverage: failed (1/1 completed)`.
+- Outputs are written to `qa-report.json` and `qa-shots/*.png` in the directory where you ran the command (`locale-qa/`).
+- In the reference demo environment with CJK fonts installed, terminal output shows `Gate: failed (exit 1) — severity_threshold`, `Summary: 7 critical, 0 warning(s) across 1 run(s) (6 crop(s) saved)`, and `Page coverage: failed (1/1 completed)`. Exact issue counts can vary across operating systems and installed system fonts, so always inspect `issues[]`, `gate`, and `localeCoverage`.
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Configured gates passed (always check `coverage` for what ran). |
 | `1` | Findings reached the `--fail-on` threshold (default: `critical`) or required coverage was missing. |
-| `2` | Invalid CLI arguments, configuration error, or execution error. |
+| `2` | Invalid CLI arguments, configuration error, browser/network failure, or uncaught page JavaScript error observed during navigation, readiness, probes, IME, or scenario steps (`execution_error`). |
 
 ### Step 4 — Read a finding and its visual crop
 
@@ -124,17 +129,22 @@ Configure scenarios for your own app using:
 - [Scenario Doctors guide](./scenario-doctors.md) & [minimal scenario example](./scenario-example.json)
 - [SKILL.md](../SKILL.md) (for coding agents)
 
-### Step 7 — Review coverage and audit your own app
+### Step 7 — Audit your own app, connect a coding agent, or add CI
 
-Replace `--url` with your local development or test URL (add `--ready-selector '#app-ready'` if translations load asynchronously):
+Keep `locale-qa/` installed once and run `scripts/run-qa.js` directly from **your own application directory** (add `--ready-selector '#app-ready'` if translations load asynchronously):
 
 ```bash
-npm run qa -- --url http://127.0.0.1:5173 \
+# Run from your application directory while your local dev server runs in another terminal
+node /path/to/locale-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
   --viewports 1280x800,390x844 \
-  --out qa-report.json
+  --ready-selector '#app-ready' \
+  --out ./qa-report.json
 ```
 
 Exit code `0` means the configured gates passed in Chromium — not that every scenario or OS-level behavior was verified. Always inspect `localeCoverage`, `ime.coverage`, or `scenarios.coverage`, and manually verify native OS IMEs, screen readers (VoiceOver/NVDA/JAWS), and non-Chromium browsers (Safari/Firefox) where applicable.
+
+For separate-repo config resolution, coding-agent prompts, and a copyable GitHub Actions workflow, see [references/ci-integration.md](./ci-integration.md) and [references/examples/user-ci-locale-qa.yml](./examples/user-ci-locale-qa.yml).
 
 ---
 
@@ -142,19 +152,23 @@ Exit code `0` means the configured gates passed in Chromium — not that every s
 
 ### 環境需求
 
-- **Node.js 22 以上**
-- 本機已取得 `locale-qa` 專案目錄
+- **Node.js 22 以上**與 `git`（直接從 repository checkout 使用，不假設已發布 npm 套件）
 - 注意：為維持既有腳本相容，npm 套件名稱、CLI bin 與 skill ID 保留為 `locale-layout-qa`。
 
-### 步驟 1：安裝依賴與 Chromium
+### 步驟 1：取得專案、安裝依賴與 Chromium
 
-於專案根目錄執行：
+複製專案、進入 `locale-qa/` 目錄並安裝鎖定依賴與 Chromium：
 
 ```bash
+git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
 npm ci
 npx playwright install chromium
 npm run qa -- --help
 ```
+
+- 若 `4yuying/locale-qa` 仍為私人專案，請使用已授權方式複製（例如 `gh repo clone 4yuying/locale-qa`）。
+- 在 Linux 或 CI 環境請執行 `npx playwright install --with-deps chromium` 並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。
 
 ### 步驟 2：啟動內建本機示範伺服器
 
@@ -179,8 +193,9 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 
 **預期結果：**
 - **結束碼 `1`**：這是**正常預期**，代表安裝成功且工具確實抓到了 `broken.html` 刻意埋入的多語系缺陷。
-- 終端機顯示 `Gate: failed (exit 1) — severity_threshold`、`Summary: 7 critical, 0 warning(s) across 1 run(s) (6 crop(s) saved)` 與 `Page coverage: failed (1/1 completed)`。
-- 結束碼意義：`0` 表示已設定門檻通過、`1` 表示達到問題門檻或缺少必要涵蓋範圍、`2` 表示設定、參數或執行錯誤。
+- 報告與裁切圖會儲存在執行指令的目前目錄下（`locale-qa/qa-report.json` 與 `locale-qa/qa-shots/*.png`）。
+- 在已安裝 CJK 字型的標準示範環境中，終端機顯示 `Gate: failed (exit 1) — severity_threshold`、`Summary: 7 critical, 0 warning(s) across 1 run(s) (6 crop(s) saved)` 與 `Page coverage: failed (1/1 completed)`；實際數量可能依作業系統與已安裝字型略有差異，請核對 `issues[]`、`gate` 與 `localeCoverage`。
+- 結束碼意義：`0` 表示已設定門檻通過、`1` 表示達到問題門檻或缺少必要涵蓋範圍、`2` 表示設定、參數、連線或觀察期間的未捕捉頁面 JavaScript 例外（`execution_error`）。
 
 ### 步驟 4：讀懂一項實際問題與證據
 
@@ -215,6 +230,8 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 請參閱 [IME Doctor 指南](./ime-doctor.md)、[情境設定指南](./scenario-doctors.md)、[最小設定範例](./scenario-example.json) 與 [SKILL.md](../SKILL.md) 建立自己的情境設定。
 
-### 步驟 7：檢視涵蓋範圍並開始檢查自己的應用
+### 步驟 7：檢查自己的網站、交給 Coding Agent 與接入 CI
 
-將 `--url` 替換為你的開發或測試網址即可開始使用（翻譯若為非同步載入，可搭配 `--ready-selector '#app-ready'`）。請留意：結束碼 `0` 僅表示在 Chromium 中已設定的檢查通過，不等於所有能力已完成驗證；原生作業系統輸入法、螢幕閱讀器（VoiceOver／NVDA／JAWS）與非 Chromium 瀏覽器（Safari／Firefox）仍須另行人工確認。
+將 `locale-qa/` 安裝好一次後，直接在**你自己的專案目錄**執行 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewports 1280x800,390x844 --ready-selector '#app-ready' --out ./qa-report.json`。請留意：結束碼 `0` 僅表示在 Chromium 中已設定的檢查通過，不等於所有能力已完成驗證；原生作業系統輸入法、螢幕閱讀器（VoiceOver／NVDA／JAWS）與非 Chromium 瀏覽器（Safari／Firefox）仍須另行人工確認。
+
+跨專案路徑解析、Coding Agent 提示詞與 GitHub Actions 接入範例，請參閱 [references/ci-integration.md](./ci-integration.md) 與 [references/examples/user-ci-locale-qa.yml](./examples/user-ci-locale-qa.yml)。

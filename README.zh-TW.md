@@ -34,33 +34,101 @@ Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建�
 
 ## 快速開始
 
-於專案根目錄使用 **Node.js 22 以上**安裝鎖定依賴、安裝 Chromium，並啟動內建本機示範伺服器：
+**環境需求：** **Node.js 22 以上**與 `git`（直接從 repository checkout 使用，不假設已發布 npm 套件）。
+
+1. **取得專案並安裝依賴與瀏覽器**：
 
 ```bash
+git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
 npm ci
 npx playwright install chromium
+```
+
+- 若 `4yuying/locale-qa` 仍為私人專案，請以已授權方式複製（例如 `gh repo clone 4yuying/locale-qa` 或 SSH）。
+- 在 Linux 或 CI 環境請改用 `npx playwright install --with-deps chromium`，並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。
+
+2. **在第一個終端機（`locale-qa/` 目錄內）啟動內建示範伺服器**：
+
+```bash
 npm run serve:demo
 ```
 
-若 `4173` 通訊埠已被占用，可改用空埠，例如 `PORT=4174 npm run serve:demo`，並使用終端機印出的網址。
+請保持第一個終端機開啟。若 `4173` 通訊埠已被占用，可改用 `PORT=4174 npm run serve:demo` 並使用印出的網址。
 
-保持示範伺服器運作，開啟第二個終端機執行第一個檢查：
+3. **在第二個終端機（同樣在 `locale-qa/` 目錄內）執行第一個檢查**：
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/broken.html \
   --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
 ```
 
-`broken.html` 刻意埋入多語系缺陷，預期會以**結束碼 `1`** 結束（代表安裝與偵測正常運作），回報 `7 critical, 0 warning(s)`、於 `qa-shots/` 存下 `6` 張元素裁切圖並輸出 `qa-report.json`。
+`broken.html` 刻意埋入多語系缺陷，預期會以**結束碼 `1`** 結束（代表安裝與偵測正常運作），於執行目錄產出 `qa-report.json` 與 `qa-shots/*.png`。在已安裝 CJK 字型的標準示範環境中會回報 `7 critical, 0 warning(s)` 並存下 `6` 張元素裁切圖；實際數量可能依作業系統與字型而異，請以報告中的 `issues[]`、`gate` 與 `localeCoverage` 為準。
 
-接著在相同 viewport 下對修正版頁面重跑，確認通過（**結束碼 `0`**）：
+4. **在相同 viewport 下對修正版重跑，確認通過（結束碼 `0`）**：
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-檢查自己的開發或測試頁時，將 `--url` 換成本機測試網址即可。若頁面非同步載入翻譯，可加上 `--ready-selector '#app-ready'`（最多等待 10 秒至第一個可見元素出現）。
+**常見問題排解：**
+- **缺少瀏覽器：** 在 `locale-qa/` 執行 `npx playwright install chromium`（Linux 加上 `--with-deps`）。
+- **`4173` 埠被占用：** 在第一個終端機改用 `PORT=4174 npm run serve:demo`，第二個終端機改測 `http://127.0.0.1:4174/...`。
+- **`ERR_CONNECTION_REFUSED`：** 確認第一個終端機或自己的測試伺服器已啟動並監聽正確網址。
+- **設定錯誤或未捕捉頁面 JS 例外（結束碼 `2`）：** 檢視 `executionErrors` 與 `localeCoverage` 區分參數錯誤、連線失敗、等待就緒逾時或頁面執行期未捕捉例外。
+
+---
+
+## 檢查自己的網站
+
+不需把你的網站放進 `locale-qa/`。先在 `locale-qa/` 完成一次安裝，接著在**你自己的專案目錄**開啟第一個終端機啟動開發／測試伺服器，於第二個終端機（仍在**你自己的專案目錄**）直接呼叫 `scripts/run-qa.js`：
+
+```bash
+# 於自己的應用程式專案目錄執行（例如 ~/projects/my-web-app）
+node /path/to/locale-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --locales en,de,ja,zh-TW \
+  --locale-mode query --locale-param lang \
+  --viewports 1280x800,390x844 \
+  --ready-selector '#app-ready' \
+  --crop-dir ./qa-artifacts/crops \
+  --out ./qa-artifacts/qa-report.json
+```
+
+- `--out`、`--crop-dir`、`--screenshot-dir`、`--scenario-config` 與 `--ime-config` 會相對於**目前執行目錄**解析；設定檔內的 `"adapter"` 與 `"sourceFiles"` 則相對於該設定檔所在目錄解析。
+- 單純 `--url` 執行唯讀頁面探針（`network`、`geometry`、`font-forensics`、`integrity`）並於導覽、等待就緒與探針執行期間收集未捕捉的 `pageerror`；IME 與資料／Unicode／流程／無障礙檢查需搭配 `--ime-config` 或 `--scenario-config`。
+- `--checks all` 會執行頁面檢查與所有**已設定**的 IME／情境模組；未設定模組會回報 `skipped` 或 `not_configured`。請以 `--require-coverage` 或 JSON 內的 `requiredCoverage` 強制要求覆蓋率。
+- 完整步驟與可執行的外部情境設定範例請見 [references/ci-integration.md](./references/ci-integration.md) 與 [references/examples/external-app-scenarios.json](./references/examples/external-app-scenarios.json)。
+
+---
+
+## 交給 Coding Agent 使用
+
+Locale QA 將代理操作規範直接放在 [`SKILL.md`](./SKILL.md)（不需額外 skill 安裝指令）。請提供 Agent 兩個路徑：`locale-qa/`（讀取 `SKILL.md`）與你的專案目錄。
+
+取得純 JSON stdout 時請直接呼叫 `node` 或使用 `npm run --silent qa`（避免一般 `npm run qa` 印出 npm 指令橫幅破壞 JSON 解析）：
+
+```bash
+# 跨目錄推薦（純 JSON stdout）：
+node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewports 1280x800,390x844 --json
+
+# 或在 locale-qa/ 目錄內：
+npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x800 --json
+```
+
+可直接複製給 Coding Agent 的提示詞（將路徑與網址換成你的環境）：
+
+```text
+請先閱讀 /path/to/locale-qa/SKILL.md，接著檢查我在 /path/to/my-web-app 的網頁專案：
+1. 確認本機測試伺服器已在 http://127.0.0.1:3000 啟動（若未啟動，使用合成測試資料啟動它）。
+2. 在 /path/to/my-web-app 目錄內執行 Locale QA 並輸出純 JSON：
+   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --ready-selector '#app-ready' --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+   （若專案有 ./qa/scenarios.json 或 ./qa/ime.json，一併以 --checks all 與 --require-coverage 執行。）
+3. 依序檢查 gate、executionErrors、localeCoverage／各模組 coverage 與 issues[]（僅在 DOM 數據不足時檢視 cropPath）。
+4. 在 /path/to/my-web-app 完成最小必要修復，不可停用規則或忽略錯誤。
+5. 以完全相同的參數重跑驗證，回報最終結束碼、實際驗證涵蓋範圍，以及仍須人工確認的原生項目（原生 IME、螢幕閱讀器、Safari/Firefox）。
+```
 
 ---
 
@@ -91,7 +159,8 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 | **新手入門教學影片（2:30）** | [開啟／下載 MP4](./references/media/locale-qa-tutorial.mp4) · [文字版步驟（英文與繁體中文）](./references/getting-started-tutorial.md) · 字幕：[EN (.srt)](./references/media/locale-qa-tutorial.en.srt) / [繁中 (.srt)](./references/media/locale-qa-tutorial.zh-TW.srt) |
 | **視覺展示與素材索引** | [references/showcase.md](./references/showcase.md) — 三階段標註截圖、Unicode 讀回 GIF、流程／範圍圖與完整素材對照表 |
 | **問題案例庫（22 組對照）** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — 涵蓋 `data`、`unicode`、`journey`、`a11y` 的故障版與修復版 |
-| **情境與 IME 指南** | [情境設定指南](./references/scenario-doctors.md) · [最小設定範例](./references/scenario-example.json) · [IME Doctor 指南](./references/ime-doctor.md) |
+| **情境與 IME 指南** | [情境設定指南](./references/scenario-doctors.md) · [最小設定範例](./references/scenario-example.json) · [外部應用情境範例](./references/examples/external-app-scenarios.json) · [IME Doctor 指南](./references/ime-doctor.md) |
+| **自有網站、Agent 與 CI 接入指南** | [references/ci-integration.md](./references/ci-integration.md) · [使用者專案 GitHub Actions 範例](./references/examples/user-ci-locale-qa.yml) |
 | **Coding Agent 技能與參數表** | [SKILL.md](./SKILL.md) — 代理閉環修復流程與完整 [CLI 選項對照](./SKILL.md#cli-options--exit-codes) |
 
 ---
@@ -110,9 +179,9 @@ JSON 報告提供規則代碼、選擇器或程式碼行號、像素預算與證
 | --- | --- |
 | `0` | 已設定門檻通過；請核對 `coverage` 確認實際執行範圍（未設必要覆蓋且無執行檢查時會標示 `not_run`）。 |
 | `1` | 問題達到 `--fail-on` 門檻（預設 `critical`）或缺少必要覆蓋（`--require-coverage` / IME `requiredCoverage`）。 |
-| `2` | CLI 參數、設定錯誤、連線／瀏覽器失敗或未捕捉頁面例外（`execution_error`）。 |
+| `2` | CLI 參數、設定錯誤、連線／瀏覽器失敗，或導覽／就緒／探針／情境期間發生的未捕捉頁面 JavaScript 例外（`execution_error`；`--fail-on none` 不會壓成成功）。 |
 
-請先檢查 `gate.exitCode` 與 `gate.reason`，再核對 `localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。
+請先檢查 `gate.exitCode` 與 `gate.reason`，再核對 `executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。
 
 ### 問題案例庫範例（`raw-roundtrip`）
 
@@ -127,7 +196,10 @@ npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 
 ### 隱私與 CI
 
-請一律使用測試帳號與合成測試資料。截圖為選用功能並自動遮罩表單控制項與 `data-private` 區域；JSON 報告會遮罩常見憑證鍵值且支援步驟層級 `redact: true`，但仍可能包含頁面文字或選定欄位值，分享前請先檢視。本專案的 [CI workflow](./.github/workflows/ci.yml) 分別執行 `test:demo`、`test:ime` 與 `test:scenarios`。
+請一律使用測試帳號與合成測試資料。截圖為選用功能並自動遮罩表單控制項與 `data-private` 區域；JSON 報告會遮罩常見憑證鍵值且支援步驟層級 `redact: true`，但仍可能包含頁面文字或選定欄位值，分享前請先檢視。
+
+- **測試 Locale QA 本身：** 本專案的 [CI workflow](./.github/workflows/ci.yml) 平行執行 `test:demo`、`test:ime` 與 `test:scenarios`。
+- **接入你自己的專案 GitHub Actions：** 複製 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) 並參閱 [references/ci-integration.md](./references/ci-integration.md)（鎖定已驗證的 `4yuying/locale-qa` commit SHA、說明私人 repo 讀取權限 token、等待應用就緒、以真實 exit code 與 `--require-coverage` 把關，並於失敗時保留報告與裁切證據）。
 
 ---
 

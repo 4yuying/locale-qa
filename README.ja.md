@@ -34,33 +34,32 @@ Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使�
 
 ## クイックスタート
 
-Node.js 22 以降を使用し、リポジトリのルートで依存関係と Chromium をインストールしてデモサーバーを起動します。
+**要件：** **Node.js 22 以降**と `git`（公開済み npm パッケージを前提とせず、リポジトリのチェックアウトから直接実行します）。
 
 ```bash
+git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
 npm ci
 npx playwright install chromium
-npm run serve:demo
 ```
 
-4173 番ポートが使用中の場合は、`PORT=4174 npm run serve:demo` のように空きポートを指定し、表示された URL を使ってください。
-
-サーバーを起動したまま、別のターミナルで最初のチェックを実行します。
+- `4yuying/locale-qa` が非公開の間は、認証済みの方法（例：`gh repo clone 4yuying/locale-qa`）で取得してください。Linux / CI 環境では `npx playwright install --with-deps chromium` と `fonts-noto-cjk` の導入が必要です。
+- **ターミナル 1**（`locale-qa/` 内）で `npm run serve:demo` を起動します（4173 番が使用中なら `PORT=4174 npm run serve:demo`）。
+- **ターミナル 2**（同じ `locale-qa/` 内）で最初のチェックを実行します：
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/broken.html \
   --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
 ```
 
-`broken.html` には意図的な不具合が含まれており、**終了コード `1`**（正常に検出された証拠）・`7 critical, 0 warning(s)`・`qa-shots/` への 6 枚の切り抜き画像・`qa-report.json` が出力されます。
-
-同じ画面サイズで修正版デモを再実行し、通過（**終了コード `0`**）を確認します。
+`broken.html` には意図的な不具合が含まれており、**終了コード `1`**（正常に検出された証拠）・`qa-report.json`・`qa-shots/` の切り抜き画像が出力されます（CJK フォント導入済み環境では `7 critical, 0 warning(s)`・切り抜き 6 枚ですが、件数は OS や導入フォントで変わり得ます）。同じ画面サイズで修正版デモを再実行し、通過（**終了コード `0`**）を確認します。
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-自分のアプリを調べるには、`--url` を開発・テスト環境の URL に置き換えてください。翻訳を非同期に読み込むページでは `--ready-selector '#app-ready'` を指定できます（最初の表示一致を最大 10 秒待機）。
+自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json` を実行してください。別ディレクトリ実行、コーディングエージェント向けプロンプト（`SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
 
 ---
 
@@ -110,7 +109,7 @@ JSON レポートにはルールコード、要素セレクタやソース位置
 | --- | --- |
 | `0` | 設定された判定条件を満たした（実行範囲は `coverage` で必ず確認してください）。 |
 | `1` | 指摘が `--fail-on` しきい値に達した、または必須カバレッジが不足している。 |
-| `2` | 引数・設定エラー、ネットワーク／ブラウザ障害、または未処理のページ例外（`execution_error`）。 |
+| `2` | 引数・設定エラー、ネットワーク／ブラウザ障害、またはナビゲーション・待機・プローブ・シナリオ観察中に発生した未処理のページ JavaScript 例外（`execution_error`。`--fail-on none` でも終了コード `2` となり、`console.error()` のみでは失敗しません）。 |
 
 ### 不具合事例集の例（`raw-roundtrip`）
 

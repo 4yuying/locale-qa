@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "requiredCoverage": ["journey"],
+  "scenarios": [
+    {
+      "id": "locale-switch-and-draft-save",
+      "module": "journey",
+      "title": "Language switch updates document lang and preserves synthetic draft text",
+      "route": "/?lang=en",
+      "environment": {
+        "uiLanguage": "en",
+        "browserLocale": "en-US"
+      },
+      "steps": [
+        {
+          "op": "wait",
+          "source": "dom",
+          "selector": "#app-ready",
+          "read": "visible",
+          "expected": true
+        },
+        {
+          "op": "fill",
+          "selector": "#note-input",
+          "value": "Synthetic draft 𠮷 👩🏽‍💻"
+        },
+        {
+          "op": "select",
+          "selector": "#locale-select",
+          "value": "zh-TW"
+        },
+        {
+          "op": "assert",
+          "source": "dom",
+          "selector": "html",
+          "read": "attr",
+          "attribute": "lang",
+          "expected": "zh-TW",
+          "waitFor": true
+        },
+        {
+          "op": "assert",
+          "source": "dom",
+          "selector": "#note-input",
+          "read": "value",
+          "expected": "Synthetic draft 𠮷 👩🏽‍💻"
+        }
+      ]
+    }
+  ]
+}

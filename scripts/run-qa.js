@@ -36,7 +36,9 @@ function redactReportLocations(report, key) {
   }
   if (typeof report !== 'string') return report;
   if (key === 'url') return redactUrl(report);
-  return ['message', 'reason', 'diagnostic', 'evidenceNote', 'evidenceWarnings'].includes(key) ? redactDiagnostic(report) : report;
+  return ['message', 'reason', 'diagnostic', 'evidenceNote', 'evidenceWarnings', 'location'].includes(key)
+    ? redactDiagnostic(report)
+    : report;
 }
 
 function requireValue(flag, argv, index) {
