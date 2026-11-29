@@ -4,7 +4,7 @@
 
 測試應用程式在不同語言下的實際表現。Locale QA 使用 Playwright 和 Chromium 檢查文字顯示，並依你設定的情境驗證輸入、資料保存、使用者流程與無障礙行為。報告可以留給團隊重現問題、驗證修正，或接入 CI。
 
-[English README](./README.md)
+[English README](./README.md) · [日本語](./README.ja.md)
 
 ## 能抓到哪些問題
 
