@@ -21,6 +21,10 @@ export async function runGeometryProbe(page, options = {}) {
       const parts = [];
       let cur = el;
       while (cur && cur.nodeType === 1 && parts.length < 4) {
+        if (cur.id) {
+          parts.unshift(`#${CSS.escape(cur.id)}`);
+          break;
+        }
         let part = cur.tagName.toLowerCase();
         if (cur.classList && cur.classList.length > 0) {
           const cls = Array.from(cur.classList)
@@ -38,7 +42,6 @@ export async function runGeometryProbe(page, options = {}) {
           }
         }
         parts.unshift(part);
-        if (cur.id) break;
         cur = parent;
       }
       return parts.join(' > ');
@@ -130,8 +133,12 @@ export async function runGeometryProbe(page, options = {}) {
       let cur = el;
       while (cur && cur !== document.body && cur !== document.documentElement) {
         const st = window.getComputedStyle(cur);
-        const clipsX = ['hidden', 'clip'].includes(st.overflowX);
-        const clipsY = ['hidden', 'clip'].includes(st.overflowY);
+        if (st.display === 'contents') {
+          cur = composedParent(cur);
+          continue;
+        }
+        const clipsX = ['hidden', 'clip', 'auto', 'scroll'].includes(st.overflowX);
+        const clipsY = ['hidden', 'clip', 'auto', 'scroll'].includes(st.overflowY);
         if (clipsX || clipsY) {
           const cr = cur.getBoundingClientRect();
           if (clipsX) {
@@ -248,6 +255,17 @@ export async function runGeometryProbe(page, options = {}) {
       };
     }
 
+    // Validate ignoreSelector upfront so malformed selectors throw a clear error
+    if (ignoreSel) {
+      try {
+        document.querySelector(ignoreSel);
+      } catch {
+        throw new Error(`Invalid CSS selector for --ignore-selector: "${ignoreSel}"`);
+      }
+    }
+
+    if (!document.body) return issues;
+
     // 1. Page-level horizontal overflow
     const docOverflow = Math.round(document.documentElement.scrollWidth - window.innerWidth);
     if (docOverflow > EPSILON) {
@@ -261,15 +279,6 @@ export async function runGeometryProbe(page, options = {}) {
         recommendation: 'Find fixed-width elements or flex children missing min-width: 0 that push the page wider than the viewport.',
         rect: { x: 0, y: 0, width: window.innerWidth, height: Math.min(window.innerHeight, 180) }
       });
-    }
-
-    // Validate ignoreSelector upfront so malformed selectors throw a clear error
-    if (ignoreSel) {
-      try {
-        document.querySelector(ignoreSel);
-      } catch {
-        throw new Error(`Invalid CSS selector for --ignore-selector: "${ignoreSel}"`);
-      }
     }
 
     // Traverse light DOM + open Shadow DOM roots (supports Web Components / Lit / Shoelace)
