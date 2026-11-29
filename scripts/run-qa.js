@@ -13,6 +13,8 @@
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { screenshotOptions } from './evidence.js';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { runGeometryProbe } from './probes/geometry.js';
@@ -37,6 +39,20 @@ function redactReportLocations(report, key) {
   if (typeof report !== 'string') return report;
   if (key === 'url') return redactUrl(report);
   return ['message', 'reason', 'diagnostic'].includes(key) ? redactDiagnostic(report) : report;
+}
+
+async function bounded(operation, label, timeout = 30000) {
+  const timer = new AbortController();
+  try {
+    return await Promise.race([
+      operation,
+      delay(timeout, undefined, { signal: timer.signal }).then(() => {
+        throw new Error(`${label} exceeded ${timeout} ms.`);
+      })
+    ]);
+  } finally {
+    timer.abort();
+  }
 }
 
 function requireValue(flag, argv, index) {
@@ -206,7 +222,7 @@ function clampDocumentClip(rect, docBounds, padding = 24) {
   return { x, y, width, height, docX, docY };
 }
 
-async function captureDefectCrop(page, issue, viewport, cropDir, localIndex, screenshotOptions = {}) {
+async function captureDefectCrop(page, issue, viewport, cropDir, localIndex, imageOptions = screenshotOptions(page)) {
   const docBounds = await page.evaluate(() => ({
     width: Math.max(document.documentElement.scrollWidth, window.innerWidth),
     height: Math.max(document.documentElement.scrollHeight, window.innerHeight),
@@ -243,7 +259,7 @@ async function captureDefectCrop(page, issue, viewport, cropDir, localIndex, scr
 
   try {
     await page.screenshot({
-      ...screenshotOptions,
+      ...imageOptions,
       path: fullPath,
       fullPage: true,
       clip: { x: clipInfo.x, y: clipInfo.y, width: clipInfo.width, height: clipInfo.height }
@@ -446,7 +462,7 @@ export async function runQA(options) {
       const page = await context.newPage();
       const response = await page.goto(targetUrl, { waitUntil: 'load', timeout: 30000 });
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-      await page.evaluate(() => document.fonts?.ready);
+      await bounded(page.evaluate(() => document.fonts?.ready), 'Waiting for page fonts');
 
       const httpStatus = response ? response.status() : null;
       const httpIssues = [];
@@ -463,7 +479,7 @@ export async function runQA(options) {
       }
 
       if (pseudoLoc) {
-        await applyPseudoLocalization(page);
+        await bounded(applyPseudoLocalization(page), 'Pseudo-localization');
       }
 
       if (waitMs > 0) {
@@ -471,16 +487,16 @@ export async function runQA(options) {
       }
 
       // Run probes sequentially within each page before any screenshot call
-      const geometryIssues = await runGeometryProbe(page, {
+      const geometryIssues = await bounded(runGeometryProbe(page, {
         ignoreSelector: options.ignoreSelector || ''
-      });
+      }), 'Geometry probe');
       const fontIssues = pseudoLoc
         ? []
-        : await runFontForensicsProbe(page, activeLocale);
-      const integrityIssues = await runIntegrityProbe(page, {
+        : await bounded(runFontForensicsProbe(page, activeLocale), 'Font forensics');
+      const integrityIssues = await bounded(runIntegrityProbe(page, {
         locale: activeLocale,
         isPseudo: pseudoLoc
-      });
+      }), 'Translation integrity probe');
 
       const vpIssues = [...httpIssues, ...geometryIssues, ...fontIssues, ...integrityIssues]
         .filter((issue) => !ignoredCodes.has(issue.code))
@@ -497,7 +513,7 @@ export async function runQA(options) {
           if (cropBudget.reserved < maxCrops && issue.rect && issue.rect.width > 0 && issue.rect.height > 0) {
             cropBudget.reserved += 1;
             localCropIdx += 1;
-            const savedPath = await captureDefectCrop(page, issue, vp, options.cropDir, localCropIdx);
+            const savedPath = await bounded(captureDefectCrop(page, issue, vp, options.cropDir, localCropIdx), 'Element screenshot');
             if (savedPath) {
               issue.cropPath = savedPath;
             } else {
@@ -511,10 +527,10 @@ export async function runQA(options) {
       }
 
       if (options.screenshotDir && vpIssues.length > 0) {
-        await annotateIssuesOnPage(page, vpIssues);
+        await bounded(annotateIssuesOnPage(page, vpIssues), 'Annotating the page');
         const safeLocale = localeLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
         const shotPath = path.join(options.screenshotDir, `qa-${safeLocale}-${vp.label}.png`);
-        await page.screenshot({ path: shotPath, fullPage: true });
+        await page.screenshot({ ...screenshotOptions(page), path: shotPath, fullPage: true });
       }
 
       return {
@@ -579,18 +595,15 @@ export async function runQA(options) {
         ? buildTargetUrl(options.url, scenario.environment?.uiLanguage ?? options.locale, localeMode, localeParam)
         : options.url,
       captureEvidence: async (page, locator, row) => {
-        const screenshotOptions = {
-          mask: page.frames().map((frame) => frame.locator('input,textarea,[contenteditable],[data-private]')),
-          timeout: 3000
-        };
+        const imageOptions = screenshotOptions(page, 3000);
         const safeId = scenario.id;
         if (options.cropDir && scenario.evidence !== 'page' && locator && cropBudget.reserved < maxCrops) {
           const rect = await locator.boundingBox({ timeout: 2000 });
           if (!rect || cropBudget.reserved >= maxCrops) return null;
           const index = ++cropBudget.reserved;
-          const cropPath = await captureDefectCrop(page, {
+          const cropPath = await bounded(captureDefectCrop(page, {
             rect, severity: scenario.severity ?? 'critical', code: scenario.module, locale: safeId
-          }, vp, options.cropDir, index, screenshotOptions).catch((error) => {
+          }, vp, options.cropDir, index, imageOptions), 'Scenario crop', 3000).catch((error) => {
             cropBudget.reserved--;
             throw error;
           });
@@ -599,7 +612,7 @@ export async function runQA(options) {
         }
         if (options.screenshotDir && scenario.evidence === 'page') {
           const screenshotPath = path.join(options.screenshotDir, `scenario-${safeId}-${vp.label}.png`);
-          await page.screenshot({ ...screenshotOptions, path: screenshotPath, fullPage: true });
+          await page.screenshot({ ...imageOptions, path: screenshotPath, fullPage: true });
           return { step: row.index, screenshotPath };
         }
         return null;
@@ -663,7 +676,7 @@ export async function runQA(options) {
     ...(scenarioReport ? { schemaVersion: 2, scenarios: scenarioReport } : {}),
     ...(executionErrors.length ? { executionErrors } : {})
   };
-  return scenarioReport ? redactReportLocations(report) : report;
+  return redactReportLocations(report);
 }
 
 function isMainModule() {
@@ -753,7 +766,7 @@ if (isMainModule()) {
       process.exitCode = 1;
     }
   } catch (err) {
-    console.error(`[locale-layout-qa] Error: ${err.message}`);
+    console.error(`[locale-layout-qa] Error: ${redactDiagnostic(err.message)}`);
     process.exitCode = 2;
   }
 }

@@ -8,6 +8,8 @@ Locale QA checks how web apps render text, handle input, preserve data, and comp
 
 [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
+The package, CLI bin, and skill ID retain the name `locale-layout-qa` for existing installations and scripts.
+
 ## Problems you can reproduce
 
 - A translated button clips its German label. [Layout demo](./demo/broken.html)
@@ -61,7 +63,9 @@ A URL runs the default **page checks** for layout, fonts, and translation integr
 
 The JSON report includes rule codes and selectors or source locations. Scenario results add the failed step, environment, actual and expected values, and the evidence source. Evidence can come from the DOM, a request payload, an API read-back, or Chromium's accessibility tree. Eligible findings can include cropped screenshots. Use the coverage section to see what ran.
 
-Ask your coding agent to read [SKILL.md](./SKILL.md), select a check, and run the CLI with `--json`. It can use the reported location and evidence to investigate a fix, then rerun the same case. The project's [CI workflow](./.github/workflows/ci.yml) installs Chromium and runs `npm test`. Use `--fail-on` to set the severity gate, `--require-coverage` for required scenario modules, and the IME config's coverage settings for IME evidence modes.
+Use test accounts and synthetic data. Screenshots are opt-in and mask form controls and elements marked `data-private`. Reports may still include readable page text, source excerpts, or selected scenario values. Review evidence before sharing.
+
+Ask your coding agent to read [SKILL.md](./SKILL.md), select a check, and run the CLI with `--json`. It can use the reported location and evidence to investigate a fix, then rerun the same case. The [CI workflow](./.github/workflows/ci.yml) runs `test:demo`, `test:ime`, and `test:scenarios` in independent jobs. Use `--fail-on` to set the severity gate, `--require-coverage` for required scenario modules, and the IME config's coverage settings for IME evidence modes.
 
 | Exit | Meaning |
 | --- | --- |

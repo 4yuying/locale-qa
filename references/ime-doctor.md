@@ -93,6 +93,8 @@ Synthetic results include the browser version, OS platform, locale, viewport, re
 
 The JSON adds optional `ime` fields when IME Doctor is selected. Existing top-level fields and Locale QA `matrix` rows retain their meaning. Findings from both modules share `issues`, `LLQA-*` IDs, severity counts, and `--fail-on`. Read `ime.coverage` for the configured, planned, and completed work in each mode. `ime.results` shows passed, failed, skipped, unsupported, needs-review, and execution-error outcomes. `--ignore-code` can suppress issue records while coverage and the original scenario outcomes stay visible. `--screenshot-dir` saves the final page for failed synthetic scenarios, and the event trace carries the intermediate checkpoints.
 
+Screenshots are opt-in and mask common form controls and regions marked `data-private`. IME traces may include text from the selected field and static source excerpts. Use synthetic inputs in a test environment and review output before sharing.
+
 `requiredCoverage` accepts `static`, `synthetic`, and `native`. A completed static review satisfies the source coverage requirement and still counts warnings toward the severity threshold. Required synthetic runs must return a conclusive pass or failure at every planned matrix position. Missing coverage exits with status 1 even with `--fail-on none`. Execution errors exit with status 2. Native coverage is unavailable in the automated runner. An unconfigured optional mode is visible as skipped, and it does not affect the gate.
 
 ## Verify a real input method

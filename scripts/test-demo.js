@@ -79,6 +79,8 @@ const customServer = http.createServer((req, res) => {
   .clipped-bar { height: 40px; overflow: hidden; }
   .clipped-logo { display: inline-block; height: 100px; width: 100px; }
   .clamped-h2 { width: 160px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
+  .clamp-regression { font: bold 24px/32px monospace; }
+  .inactive-clamp { display: block; height: 32px; }
   .card-stretch { position: relative; width: 180px; height: 60px; background: #f1f5f9; }
   .stretched-link { position: absolute; inset: 0; }
   .card-ribbon { position: relative; z-index: 1; display: inline-block; padding: 2px 6px; background: #2563eb; color: #fff; }
@@ -121,6 +123,9 @@ const customServer = http.createServer((req, res) => {
   <div class="clipped-bar"><a id="clipped-logo" class="clipped-logo" href="#home" aria-label="Home"></a></div>
   <a id="below-bar-link" href="#sub">Sub navigation</a>
   <h2 id="clamped-title" class="clamped-h2">This is an intentionally two-line clamped card heading that should not fail</h2>
+  <h2 id="clamp-hidden-overflow" class="clamped-h2 clamp-regression">first<br>second<br>UnbreakableTrailingWordThatOverflows</h2>
+  <h2 id="clamp-visible-overflow" class="clamped-h2 clamp-regression">UnbreakableVisibleWordThatOverflows<br>second<br>third</h2>
+  <h2 id="inactive-clamp" class="clamped-h2 clamp-regression inactive-clamp">first<br>second<br>third</h2>
   <div class="card-stretch"><a id="stretch-overlay" class="stretched-link" href="#post" aria-label="Read post"></a><span id="card-ribbon" class="card-ribbon">NEW</span></div>
   <div class="cookie-banner"><p id="cookie-copy">Cookies notice</p><button id="cb-a" class="cb-btn-a">Accept</button><button id="cb-b" class="cb-btn-b">Deny</button></div>
 </body></html>`);
@@ -222,6 +227,7 @@ try {
     cropDir: advCropDir,
     maxCrops: 20
   });
+  await fs.writeFile(path.join(tmpRoot, 'adversarial-report.json'), JSON.stringify(advReport, null, 2));
   const advPairs = advReport.issues.map((i) => `${i.code}:${i.selector}`);
   console.log(`   -> Findings: ${advPairs.join(', ')}`);
 
@@ -238,7 +244,10 @@ try {
   assert.ok(!advReport.issues.some((i) => i.selector === '#pseudo-hover-btn'), 'Decorative ::after wider than button must NOT false-positive as HORIZONTAL_OVERFLOW');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#cookie-copy') && i.selector.includes('pad-item')), 'Fixed cookie banner must NOT false-positive against normal document flow');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#clipped-logo') && i.selector.includes('#below-bar-link')), 'Clipped invisible tail inside overflow:hidden header must NOT false-positive');
-  assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamped-title')), 'Intentionally -webkit-line-clamp heading must NOT false-positive as VERTICAL_OVERFLOW or SIBLING_COLLISION');
+  assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamped-title')), 'Wrapping onto intentionally clamped lines must not report overflow or collision');
+  assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamp-hidden-overflow')), 'An oversized word on a discarded line must not report overflow or collision');
+  assert.ok(advReport.issues.some((i) => i.selector === '#clamp-visible-overflow' && i.code === 'HORIZONTAL_OVERFLOW'), 'A long word on a retained line must still report horizontal overflow');
+  assert.ok(advReport.issues.some((i) => i.selector === '#inactive-clamp' && i.code === 'VERTICAL_OVERFLOW'), 'An inactive clamp declaration must not hide real vertical clipping');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#stretch-overlay')), 'Empty stretched-link overlay must NOT false-positive as collision');
 
   // MUST catch
@@ -326,6 +335,11 @@ try {
   console.log('   -> Matrix & CLI exit code assertions passed!');
 
   console.log('\nALL TESTS PASSED!');
+} catch (error) {
+  if (process.env.LOCALE_QA_TEST_ARTIFACTS) {
+    await fs.cp(tmpRoot, process.env.LOCALE_QA_TEST_ARTIFACTS, { recursive: true });
+  }
+  throw error;
 } finally {
   demoServer.close();
   customServer.close();

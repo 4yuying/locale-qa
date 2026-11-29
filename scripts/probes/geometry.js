@@ -186,7 +186,15 @@ export async function runGeometryProbe(page, options = {}) {
       return clipped;
     }
 
-    function getTextUnionBounds(el) {
+    function hasLineClamp(style) {
+      if (parseInt(style.lineClamp, 10) > 0) return true;
+      return parseInt(style.webkitLineClamp, 10) > 0 &&
+        // Chromium can compute the legacy box display to a flow root.
+        ['-webkit-box', '-webkit-inline-box', 'flow-root', 'inline-block'].includes(style.display) &&
+        style.webkitBoxOrient === 'vertical';
+    }
+
+    function getTextUnionBounds(el, blockEnd = Infinity) {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       let left = Infinity;
       let top = Infinity;
@@ -205,7 +213,7 @@ export async function runGeometryProbe(page, options = {}) {
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const r of range.getClientRects()) {
-          if (r.width <= 0.5 || r.height <= 0.5) continue;
+          if (r.width <= 0.5 || r.height <= 0.5 || r.top >= blockEnd) continue;
           if (r.left < left) left = r.left;
           if (r.top < top) top = r.top;
           if (r.right > right) right = r.right;
@@ -290,6 +298,7 @@ export async function runGeometryProbe(page, options = {}) {
       const clipsX = ['hidden', 'clip'].includes(style.overflowX);
       const clipsY = ['hidden', 'clip'].includes(style.overflowY);
       const directTextEl = hasDirectText(el);
+      const isLineClamped = hasLineClamp(style);
 
       // Ignore unclipped wrapper anchors/labels whose scrollWidth only reflects an intentional
       // negative inline margin on a child whose own content fits cleanly inside el.clientWidth
@@ -304,15 +313,15 @@ export async function runGeometryProbe(page, options = {}) {
         });
 
       const xTolerance = style.fontStyle === 'italic' ? EPSILON + 2 : EPSILON;
-      let textBounds = null;
-      const getCachedTextBounds = () => {
-        if (textBounds === null) textBounds = getTextUnionBounds(el) || false;
-        return textBounds || null;
-      };
+      // Chromium includes unpainted lines in both scrollWidth and Range geometry.
+      // For a horizontal line clamp, require horizontal overflow on a retained line.
+      const blockEnd = isLineClamped && clipsY && style.writingMode === 'horizontal-tb'
+        ? rect.bottom - (parseFloat(style.borderBottomWidth) || 0)
+        : Infinity;
 
       if (overflowX > xTolerance && !isIntentionallyScrollable(style, 'x') && !isNegativeMarginWrapper) {
         // Verify actual text glyphs (via Range) overflow — ignores decorative ::after hit-targets and clipped hero <img>
-        const tb = getCachedTextBounds();
+        const tb = getTextUnionBounds(el, blockEnd);
         const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
         const contentBoxW = Math.max(0, el.clientWidth - padX);
         const textOverflowsX = Boolean(
@@ -343,10 +352,8 @@ export async function runGeometryProbe(page, options = {}) {
         }
       }
 
-      if (overflowY > 3 && clipsY && !isIntentionallyScrollable(style, 'y')) {
-        const lineClamp = style.webkitLineClamp || style.lineClamp;
-        const isLineClamped = lineClamp && lineClamp !== 'none';
-        const tb = getCachedTextBounds();
+      if (overflowY > 3 && clipsY && !isLineClamped) {
+        const tb = getTextUnionBounds(el);
         const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
         const contentBoxH = Math.max(0, el.clientHeight - padY);
         const textOverflowsY = Boolean(
@@ -356,7 +363,7 @@ export async function runGeometryProbe(page, options = {}) {
             tb.height > contentBoxH + 3
           )
         );
-        if (textOverflowsY && !isLineClamped) {
+        if (textOverflowsY) {
           issues.push({
             probe: 'geometry',
             code: 'VERTICAL_OVERFLOW',

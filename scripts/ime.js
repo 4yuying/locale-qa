@@ -1,3 +1,4 @@
+import { screenshotOptions } from './evidence.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -204,7 +205,7 @@ export async function runImeBrowserJob({ browser, browserError, openContext, job
         const filename = `ime-${index + 1}-${scenario.id}-${vp.label}.png`;
         const screenshotPath = path.join(options.screenshotDir, filename);
         try {
-          await page.screenshot({ path: screenshotPath, fullPage: true, timeout: scenario.timeoutMs });
+          await page.screenshot({ ...screenshotOptions(page, scenario.timeoutMs), path: screenshotPath, fullPage: true });
           result.screenshotPath = screenshotPath;
         } catch (error) {
           result.evidenceNote = `Could not save screenshot: ${error.message}`;

@@ -6,6 +6,8 @@
 
 [English README](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
+既有 npm 套件名稱、CLI bin 與 skill ID 保留為 `locale-layout-qa`，以維持相容。
+
 ## 能抓到哪些問題
 
 - 中文或日文輸入法還在組字時，按 Enter 選字卻提前送出訊息。 [IME 示範報告](./references/ime-example-report.json)
@@ -50,7 +52,7 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 
 報告依檢查類型提供規則、情境與失敗步驟、元素、執行環境，以及可用的預期值和觀察值。情境證據會標示來源，例如 DOM、送出內容、API 讀回或 Chromium 無障礙樹。需要看畫面時，可用 `--crop-dir` 儲存適用的失敗元素裁切圖。
 
-請程式開發代理讀取 [SKILL.md](./SKILL.md)，依目標選擇檢查與情境，再執行 CLI。修正後重跑同一個案例並比較證據。CI 可用 `--fail-on` 設定嚴重程度門檻，用 `--require-coverage` 要求指定情境模組確實執行。結束碼 `0` 表示未觸發失敗條件，`1` 表示達到問題門檻或缺少必要涵蓋範圍，`2` 表示設定或執行錯誤。
+請程式開發代理讀取 [SKILL.md](./SKILL.md)，依目標選擇檢查與情境，再執行 CLI。修正後重跑同一個案例並比較證據。[CI workflow](./.github/workflows/ci.yml) 分別執行 `test:demo`、`test:ime` 與 `test:scenarios`。CI 可用 `--fail-on` 設定嚴重程度門檻，用 `--require-coverage` 要求指定情境模組確實執行。結束碼 `0` 表示未觸發失敗條件，`1` 表示達到問題門檻或缺少必要涵蓋範圍，`2` 表示設定或執行錯誤。
 
 ## 測試涵蓋範圍
 

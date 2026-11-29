@@ -8,6 +8,8 @@ Locale QA는 언어와 지역 설정에 따라 웹 앱의 텍스트 표시, 입�
 
 [English](./README.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
 
+기존 설치와 스크립트와의 호환성을 위해 npm 패키지 이름, CLI 명령 이름, 스킬 ID는 `locale-layout-qa`를 유지합니다.
+
 ## 재현할 수 있는 문제
 
 - 독일어로 번역된 버튼의 문구가 잘립니다.
@@ -61,7 +63,7 @@ URL만 지정하면 기본 페이지 검사로 레이아웃, 글꼴, 번역 무�
 
 JSON 보고서에는 규칙 코드와 대상 요소 또는 소스 위치가 들어 있습니다. 시나리오 결과에서는 실패 단계, 실행 환경, 기대값과 관측값, 증거 출처도 확인할 수 있습니다. 증거는 DOM, 요청 데이터, API 조회 결과, Chromium 접근성 트리에서 가져올 수 있습니다.
 
-코딩 에이전트에 [SKILL.md](./SKILL.md)를 읽고 CLI를 `--json`으로 실행하도록 지시하세요. 수정 후 같은 시나리오를 다시 실행하면 결과를 비교할 수 있습니다. [CI 워크플로](./.github/workflows/ci.yml)는 Chromium을 설치하고 `npm test`를 실행합니다. `--fail-on`으로 실패 처리할 심각도 기준을, `--require-coverage`로 실행이 필수인 시나리오 모듈을 지정합니다. IME의 필수 검사 범위는 IME 설정 파일에서 정합니다.
+코딩 에이전트에 [SKILL.md](./SKILL.md)를 읽고 CLI를 `--json`으로 실행하도록 지시하세요. 수정 후 같은 시나리오를 다시 실행하면 결과를 비교할 수 있습니다. [CI 워크플로](./.github/workflows/ci.yml)는 `test:demo`, `test:ime`, `test:scenarios`를 별도의 작업으로 실행합니다. `--fail-on`으로 실패 처리할 심각도 기준을, `--require-coverage`로 실행이 필수인 시나리오 모듈을 지정합니다. IME의 필수 검사 범위는 IME 설정 파일에서 정합니다.
 
 | 종료 코드 | 의미 |
 | --- | --- |

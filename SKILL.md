@@ -5,6 +5,8 @@ description: Multilingual UI layout QA and closed-loop repair with Playwright an
 
 # Locale QA
 
+The skill ID and npm command name remain `locale-layout-qa` so existing installations and scripts keep working.
+
 Use Locale QA to reproduce multilingual web regressions, identify the affected element or scenario, and verify the same check after a fix. The runner combines Chromium page diagnostics, IME checks, and configured scenarios. JSON reports include the evidence source and optional element crops.
 
 ## When to Use
@@ -16,6 +18,8 @@ Use Locale QA to reproduce multilingual web regressions, identify the affected e
 - Checking composition-sensitive input such as Enter-to-send, Escape in a dialog, drafts with value transforms, shortcuts, focus, or autocomplete.
 
 ## Quick Start
+
+Install with `npm ci` and `npx playwright install chromium`. Run `npm run serve:demo` in a separate terminal for the demo commands below. The broken demo is expected to exit with status 1.
 
 ```bash
 # Single URL audit with 24px-padded element crops
@@ -60,7 +64,7 @@ Follow this exact priority order when fixing issues reported by `run-qa.js`:
    - Replace leaked raw i18n keys in text nodes, `<input placeholder>`, and `aria-label`.
    - Ensure all interpolation placeholders (`{userName}`, `{{count}}`, `${var}`, `%s`, `%d`) are bound at runtime.
    - Only shorten copy if CSS cannot accommodate the text at the target viewport, guided by `issue.pixelBudget`.
-5. **Re-Verify Until Clean**: Re-run `scripts/run-qa.js` with the exact same arguments. Do not stop until `summary.criticalCount === 0` (exit code `0`).
+5. **Re-verify the fix**. Rerun with the same arguments and check the exit code, the expected matrix rows, and any selected `ime.coverage` and `scenarios.coverage`. Confirm the affected check ran and passed. Review missing coverage, unsupported checks, and execution errors before reporting completion.
 
 ## IME Doctor repair loop
 
@@ -108,6 +112,6 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--screenshot-dir` | *(disabled)* | Save full-page annotated PNG screenshots for failing viewports |
 | `--fail-on` | `critical` | Exit non-zero on `critical`, `warning`, or `none` |
 
-- Exit `0` means the configured gate found no blocking result. Check `ime.coverage` for the evidence modes exercised.
+- Exit `0` means the configured gate found no blocking result. Check the matrix and any `ime.coverage` or `scenarios.coverage` entries for the evidence actually collected.
 - Exit `1` means findings reached the failure threshold or required coverage is missing.
 - Exit `2` means invalid arguments or configuration, or an execution error.

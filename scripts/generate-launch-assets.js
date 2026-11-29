@@ -316,7 +316,7 @@ const SLIDES = [
               <div class="panel-head"><span class="green">✓ VERIFIED CJK SANS-SERIF</span><span style="color:#94a3b8">&lt;html lang="ja"&gt; / "zh-TW"</span></div>
               <div class="sans-jp">ワークスペース設定</div>
               <div style="font-size:16px;color:#cbd5e1">儲存所有變更設定・多言語レイアウト検証</div>
-              <div class="mono" style="font-size:12.5px;color:#86efac;padding-top:8px;border-top:1px solid rgba(148,163,184,0.15)">Rendered OS font: Noto Sans CJK JP / TC · 0% serif fallback</div>
+              <div class="mono" style="font-size:12.5px;color:#86efac;padding-top:8px;border-top:1px solid rgba(148,163,184,0.15)">Example rendered font: Noto Sans CJK JP / TC</div>
             </div>
           </div>
           <div class="panel panel-blue">
@@ -496,6 +496,14 @@ try {
   for (const slide of SLIDES) {
     const page = await browser.newPage({ viewport: { width: slide.width, height: slide.height }, deviceScaleFactor: 1 });
     await page.setContent(slide.html, { waitUntil: 'load' });
+    if (slide.file !== 'product-hunt-icon.png') {
+      await page.evaluate(() => {
+        const label = document.createElement('span');
+        label.textContent = 'Illustration · sample data';
+        label.style.cssText = 'position:fixed;right:16px;bottom:12px;z-index:10;background:#111827;color:white;padding:4px 8px;font:600 12px system-ui';
+        document.body.appendChild(label);
+      });
+    }
     await page.evaluate(() => document.fonts?.ready);
     const outPath = path.join(OUT_DIR, slide.file);
     await page.screenshot({ path: outPath });
