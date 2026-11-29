@@ -65,6 +65,69 @@ async function fixture(t) {
       else response.end(html);
       return;
     }
+    if (url.pathname === '/sync-crash') {
+      response.end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>App</title></head>
+        <body><main><p id="status">Loading...</p></main>
+        <script>
+          function initApp() {
+            throw new TypeError('Bootstrap failed: Bearer tok_secret_1 https://api.example/init?token=secret99');
+          }
+          initApp();
+        </script></body></html>`);
+      return;
+    }
+    if (url.pathname === '/async-crash') {
+      response.end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>Async App</title></head>
+        <body><main>
+          <button id="clipped" style="width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">International settings</button>
+          <p id="status">Loading...</p>
+        </main>
+        <script>
+          window.addEventListener('load', () => {
+            setTimeout(() => { throw new Error('Async readiness crash'); }, 20);
+            setTimeout(() => {
+              const ready = document.createElement('div');
+              ready.id = 'app-ready';
+              ready.textContent = 'Ready';
+              document.body.appendChild(ready);
+            }, 60);
+          });
+        </script></body></html>`);
+      return;
+    }
+    if (url.pathname === '/console-error-only') {
+      response.end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>Console Error</title></head>
+        <body><main><p>Welcome</p></main>
+        <script>
+          console.error('Expected non-fatal diagnostic message');
+          window.addEventListener('load', () => console.error('Post-load console diagnostic'));
+        </script></body></html>`);
+      return;
+    }
+    if (url.pathname === '/locale-crash') {
+      const crashScript = locale === 'ja'
+        ? `<script>throw new ReferenceError('Missing ja bundle for ${locale}');</script>`
+        : '';
+      response.end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>Locale App</title></head>
+        <body><main><p>Welcome (${locale})</p></main>${crashScript}</body></html>`);
+      return;
+    }
+    if (url.pathname === '/many-crashes') {
+      response.end(`<!doctype html><html lang="${locale}"><head><meta charset="utf-8"><title>Many</title></head>
+        <body><main><p>Loading...</p></main>
+        <script>
+          for (let i = 1; i <= 7; i++) {
+            setTimeout(() => { throw new Error('Burst crash #' + i); }, i * 5);
+          }
+          setTimeout(() => {
+            const done = document.createElement('div');
+            done.id = 'burst-done';
+            done.textContent = 'Done';
+            document.body.appendChild(done);
+          }, 80);
+        </script></body></html>`);
+      return;
+    }
     response.end(`<html lang="${locale}"><p>Welcome</p></html>`);
   });
   await new Promise((resolve, reject) => {
@@ -299,4 +362,126 @@ test('required coverage for unselected modules, path-mode scenarios, and actiona
   assert.equal(textCasebook.code, 1);
   assert.match(textCasebook.stdout, /Evidence: api_readback \(HTTP 200\)/);
   assert.match(textCasebook.stdout, /Expected: .* \| Observed: /);
+});
+
+test('default page checks capture uncaught JS pageerrors, redact secrets, ignore console.error, and isolate parallel jobs', async (t) => {
+  const { dir, url } = await fixture(t);
+
+  // 1. Healthy normal page still passes with exit 0
+  const okRun = await cli(['--url', url, '--viewports', '800x600']);
+  assert.equal(okRun.code, 0, okRun.stderr || okRun.stdout);
+  const okReport = JSON.parse(okRun.stdout);
+  assert.equal(okReport.gate.status, 'passed');
+  assert.equal(okReport.summary.passed, true);
+  assert.equal(okReport.executionErrors, undefined);
+  assert.equal(okReport.localeCoverage.runs[0].pageErrors, undefined);
+
+  // 2. Synchronous throw during init fails with exit 2, execution_error, and secret redaction
+  const syncOut = path.join(dir, 'sync-crash.json');
+  const syncRun = await cli(['--url', `${url}/sync-crash`, '--viewports', '800x600', '--out', syncOut]);
+  assert.equal(syncRun.code, 2);
+  const syncReport = JSON.parse(syncRun.stdout);
+  assert.deepEqual(JSON.parse(await fs.readFile(syncOut, 'utf8')), syncReport);
+  assert.equal(syncReport.gate.status, 'execution_error');
+  assert.equal(syncReport.gate.exitCode, 2);
+  assert.equal(syncReport.summary.passed, false);
+  assert.equal(syncReport.summary.runsCompleted, 0);
+  assert.equal(syncReport.localeCoverage.status, 'execution_error');
+  assert.equal(syncReport.localeCoverage.completedRuns, 0);
+  assert.equal(syncReport.localeCoverage.runs[0].status, 'execution_error');
+  assert.equal(syncReport.localeCoverage.runs[0].pageErrors.length, 1);
+  assert.equal(syncReport.localeCoverage.runs[0].pageErrors[0].stage, 'network');
+  assert.equal(syncReport.localeCoverage.runs[0].pageErrors[0].name, 'TypeError');
+  assert.equal(syncReport.executionErrors.length, 1);
+  assert.equal(syncReport.executionErrors[0].kind, 'pageerror');
+  assert.equal(syncReport.executionErrors[0].stage, 'network');
+  assert.equal(syncReport.executionErrors[0].locale, 'auto');
+  assert.equal(syncReport.executionErrors[0].viewport, '800x600');
+  assert.equal(syncReport.executionErrors[0].url, `${url}/sync-crash`);
+  assert.match(syncReport.executionErrors[0].message, /Bootstrap failed: Bearer \[redacted\]/);
+  assert.match(syncReport.executionErrors[0].message, /token=\[redacted\]/);
+  assert.ok(!syncRun.stdout.includes('tok_secret_1'));
+  assert.ok(!syncRun.stdout.includes('secret99'));
+
+  // Text mode reports the same execution_error and exit 2
+  const syncText = await cliRaw(['--url', `${url}/sync-crash`, '--viewports', '800x600']);
+  assert.equal(syncText.code, 2);
+  assert.match(syncText.stdout, /Gate: execution_error \(exit 2\)/);
+  assert.match(syncText.stdout, /1 uncaught page error\(s\) observed/);
+  assert.match(syncText.stdout, /\[execution-error\] locale \(auto @ 800x600, network\):/);
+
+  // 3. --fail-on none cannot turn an uncaught pageerror into exit 0
+  const failOnNoneOut = path.join(dir, 'fail-on-none.json');
+  const failOnNone = await cli(['--url', `${url}/sync-crash`, '--viewports', '800x600', '--fail-on', 'none', '--out', failOnNoneOut]);
+  assert.equal(failOnNone.code, 2);
+  const failOnNoneReport = JSON.parse(failOnNone.stdout);
+  assert.deepEqual(JSON.parse(await fs.readFile(failOnNoneOut, 'utf8')), failOnNoneReport);
+  assert.equal(failOnNoneReport.gate.status, 'execution_error');
+  assert.equal(failOnNoneReport.gate.failOn, 'none');
+  assert.equal(failOnNoneReport.summary.passed, false);
+
+  // 4. Async throw during readiness is captured AND layout findings observed on the page are preserved
+  const asyncRun = await cli([
+    '--url', `${url}/async-crash`, '--viewports', '800x600', '--ready-selector', '#app-ready', '--wait-ms', '0'
+  ]);
+  assert.equal(asyncRun.code, 2);
+  const asyncReport = JSON.parse(asyncRun.stdout);
+  assert.equal(asyncReport.gate.status, 'execution_error');
+  assert.equal(asyncReport.executionErrors[0].stage, 'readiness');
+  assert.equal(asyncReport.executionErrors[0].kind, 'pageerror');
+  assert.match(asyncReport.executionErrors[0].message, /Async readiness crash/);
+  assert.ok(asyncReport.issues.some(({ code }) => code === 'TEXT_TRUNCATED'));
+  assert.equal(asyncReport.localeCoverage.runs[0].probes.geometry, 'failed');
+
+  // 5. console.error() alone does NOT fail a healthy page
+  const consoleRun = await cli(['--url', `${url}/console-error-only`, '--viewports', '800x600']);
+  assert.equal(consoleRun.code, 0, consoleRun.stderr || consoleRun.stdout);
+  const consoleReport = JSON.parse(consoleRun.stdout);
+  assert.equal(consoleReport.gate.status, 'passed');
+  assert.equal(consoleReport.summary.passed, true);
+  assert.equal(consoleReport.executionErrors, undefined);
+  assert.equal(consoleReport.localeCoverage.runs[0].pageErrors, undefined);
+
+  // 6. Parallel multi-locale + multi-viewport isolation: failing locale does not contaminate healthy locale
+  const matrixRun = await cli([
+    '--url', `${url}/locale-crash`, '--locales', 'en,ja', '--viewports', '800x600,390x844', '--concurrency', '2'
+  ]);
+  assert.equal(matrixRun.code, 2);
+  const matrixReport = JSON.parse(matrixRun.stdout);
+  assert.equal(matrixReport.gate.status, 'execution_error');
+  assert.equal(matrixReport.summary.runsCompleted, 2);
+  assert.equal(matrixReport.localeCoverage.plannedRuns, 4);
+  assert.equal(matrixReport.localeCoverage.completedRuns, 2);
+  assert.deepEqual(
+    matrixReport.localeCoverage.runs.map(({ locale, viewport, status }) => [locale, viewport, status]),
+    [
+      ['en', '800x600', 'passed'],
+      ['en', '390x844', 'passed'],
+      ['ja', '800x600', 'execution_error'],
+      ['ja', '390x844', 'execution_error']
+    ]
+  );
+  for (const enRun of matrixReport.localeCoverage.runs.filter(({ locale }) => locale === 'en')) {
+    assert.equal(enRun.pageErrors, undefined);
+  }
+  assert.equal(matrixReport.matrix.length, 2);
+  assert.ok(matrixReport.matrix.every(({ locale }) => locale === 'en'));
+  assert.equal(matrixReport.executionErrors.length, 2);
+  assert.deepEqual(
+    matrixReport.executionErrors.map(({ locale, viewport, kind }) => [locale, viewport, kind]),
+    [
+      ['ja', '800x600', 'pageerror'],
+      ['ja', '390x844', 'pageerror']
+    ]
+  );
+
+  // 7. Page error burst is capped at 5 retained entries while preserving total count
+  const burstRun = await cli([
+    '--url', `${url}/many-crashes`, '--viewports', '800x600', '--ready-selector', '#burst-done', '--wait-ms', '0'
+  ]);
+  assert.equal(burstRun.code, 2);
+  const burstReport = JSON.parse(burstRun.stdout);
+  assert.equal(burstReport.localeCoverage.runs[0].pageErrors.length, 5);
+  assert.equal(burstReport.localeCoverage.runs[0].pageErrorCount, 7);
+  assert.equal(burstReport.executionErrors.length, 5);
 });

@@ -49,6 +49,10 @@ export function formatTextReport(report, savedPath = null) {
     for (const run of runs) {
       const skipped = Object.entries(run.probes).filter(([, value]) => value === 'skipped').map(([probe]) => probe);
       if (skipped.length) lines.push(`  ${run.locale} @ ${run.viewport}: skipped ${skipped.join(', ')}`);
+      if (run.pageErrors?.length) {
+        const total = run.pageErrorCount ?? run.pageErrors.length;
+        lines.push(`  ${run.locale} @ ${run.viewport}: ${total} uncaught page error(s) observed`);
+      }
       for (const warning of run.evidenceWarnings ?? []) lines.push(`  Evidence warning: ${warning}`);
     }
   }
@@ -108,7 +112,11 @@ export function formatTextReport(report, savedPath = null) {
   }
 
   for (const error of report.executionErrors || []) {
-    lines.push(`  - [execution-error] ${error.probe}: ${error.message}`);
+    const where = [
+      error.locale && error.viewport ? `${error.locale} @ ${error.viewport}` : null,
+      error.stage || null
+    ].filter(Boolean).join(', ');
+    lines.push(`  - [execution-error] ${error.probe}${where ? ` (${where})` : ''}: ${error.message}`);
   }
   if (savedPath) {
     lines.push(`Full JSON report written to: ${savedPath}`);
