@@ -11,7 +11,7 @@ Use Locale QA to reproduce multilingual web regressions, identify the affected e
 
 ## When to Use
 
-- Auditing a web app, Electron, or Tauri UI across a `locale x viewport` matrix (e.g. `en`, `de`, `ja`, `zh-TW`, `ar`).
+- Auditing a browser-accessible web app or desktop webview preview across a `locale x viewport` matrix (e.g. `en`, `de`, `ja`, `zh-TW`, `ar`).
 - Stress-testing an English-only UI for translation readiness using `--pseudo-loc` (+35% text & placeholder expansion).
 - Verifying CJK typography (`<html lang>`, `zh-Hant` vs `zh-Hans`, sans-serif vs. unintended `PMingLiU` / `SimSun` / `MS Mincho` / `Hiragino Mincho ProN` fallback).
 - Running a closed-loop UI fix cycle after CSS or copy changes.
@@ -101,7 +101,8 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--locale-param` | `lang` | Query param, cookie name, or `localStorage` key |
 | `--viewports` | `1280x800,390x844` | Comma-separated `WxH` viewport list |
 | `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing |
-| `--wait-ms` | `150` | Extra settle delay (ms) after `document.fonts.ready` |
+| `--ready-selector` | *(disabled)* | Wait up to 10 seconds for a visible page-ready marker |
+| `--wait-ms` | `150` | Extra settle delay before waiting for fonts (0–30000 ms) |
 | `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
 | `--ignore-selector` | *(none)* | CSS selector to exclude from geometry probes |
 | `--ignore-code` | *(none)* | Comma-separated defect codes to suppress (e.g. `PARENT_BOUNDS_ESCAPE`) |
@@ -112,6 +113,6 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--screenshot-dir` | *(disabled)* | Save full-page annotated PNG screenshots for failing viewports |
 | `--fail-on` | `critical` | Exit non-zero on `critical`, `warning`, or `none` |
 
-- Exit `0` means the configured gate found no blocking result. Check the matrix and any `ime.coverage` or `scenarios.coverage` entries for the evidence actually collected.
+- Exit `0` means the configured gate found no blocking result. Read `gate` for the applied threshold and exit code. Inspect `localeCoverage` and any IME or scenario coverage for the evidence actually collected. `not_run` with exit 0 means no completed optional check.
 - Exit `1` means findings reached the failure threshold or required coverage is missing.
 - Exit `2` means invalid arguments or configuration, or an execution error.

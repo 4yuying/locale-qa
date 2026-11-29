@@ -32,6 +32,8 @@ npx playwright install chromium
 npm run serve:demo
 ```
 
+If port 4173 is occupied, choose a free port, for example `PORT=4174 npm run serve:demo`, and use the printed URL.
+
 With the demo server running, open a second terminal in the checkout and run:
 
 ```bash
@@ -72,6 +74,10 @@ Ask your coding agent to read [SKILL.md](./SKILL.md), select a check, and run th
 | `0` | The configured gates passed. Check coverage for which checks ran. |
 | `1` | Findings reached the severity threshold or required coverage was missing. |
 | `2` | Configuration, arguments, or execution failed. |
+
+Inspect `gate.exitCode` and `gate.reason` for the command result, then check `localeCoverage`, `ime.coverage`, or `scenarios.coverage` for the checks you selected. A page that returns HTTP 404 or 500 reports a network finding and skips content probes. If a page cannot load, the report retains completed results from other pages and exits `2`. An IME-only run without configured checks reports `not_run` and exits `0` unless coverage is required. For applications that render translations asynchronously, pass `--ready-selector '#app-ready'` with your own visible completion marker. The page check waits up to 10 seconds.
+
+For clean JSON stdout use `node scripts/run-qa.js … --json` or `npm run --silent qa -- … --json`. Find the rule, selector or scenario step, and suggested next action under `issues`. After changing the app, rerun with the same flags and check that the relevant probe ran and the finding is gone.
 
 ## Fit and coverage
 

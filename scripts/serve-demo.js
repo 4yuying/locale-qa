@@ -79,9 +79,15 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
-  const { url } = await startDemoServer();
-  console.log(`Demo server running at ${url}`);
-  console.log(`  Broken fixture: ${url}/broken.html`);
-  console.log(`  Fixed fixture:  ${url}/fixed.html`);
-  console.log(`  IME Doctor:     ${url}/ime.html`);
+  try {
+    const { url } = await startDemoServer();
+    console.log(`Demo server running at ${url}`);
+    console.log(`  Broken fixture: ${url}/broken.html`);
+    console.log(`  Fixed fixture:  ${url}/fixed.html`);
+    console.log(`  IME Doctor:     ${url}/ime.html`);
+  } catch (error) {
+    console.error(`Could not start the demo server: ${error.message}`);
+    if (error.code === 'EADDRINUSE') console.error('Choose another port, for example PORT=4174 npm run serve:demo.');
+    process.exitCode = 1;
+  }
 }
