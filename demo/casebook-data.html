@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locale Data Doctor</title>
+  <script type="module" src="casebook-data.js"></script>
+  <style>
+    body { font: 1rem/1.5 system-ui, sans-serif; color: #172338; background: #f5f7fa; }
+    main { margin: 2rem auto; padding: 1.5rem; width: min(36rem, calc(100% - 5rem)); background: #fff; }
+    label, output { display: block; }
+    input, select, button { font: inherit; margin-block: .25rem 1rem; }
+    fieldset { margin-block-end: 1rem; border: 1px solid #aab5c7; }
+    input { box-sizing: border-box; max-width: 100%; width: 22rem; padding: .25rem .5rem; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Locale Data Doctor</h1>
+    <p id="scenario"></p>
+    <p id="environment"></p>
+    <form id="editor" autocomplete="off">
+      <fieldset>
+        <legend>Record</legend>
+        <label id="language-label" for="language">Interface language</label>
+        <select id="language">
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+        </select>
+        <label id="value-label" for="value">Value</label>
+        <input id="value" type="text" spellcheck="false">
+        <label id="currency-label" for="currency" hidden>Currency</label>
+        <select id="currency" hidden>
+          <option value="EUR">EUR</option>
+          <option value="USD">USD</option>
+        </select>
+        <label id="unit-label" for="unit" hidden>Unit</label>
+        <select id="unit" hidden>
+          <option value="cm">cm</option>
+          <option value="m">m</option>
+        </select>
+      </fieldset>
+      <button id="save" type="submit" disabled>Save record</button>
+    </form>
+    <output id="status" role="status">Loading</output>
+    <output id="validation"></output>
+  </main>
+</body>
+</html>

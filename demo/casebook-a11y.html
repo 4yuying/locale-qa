@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multilingual A11y Casebook</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1.5rem auto; max-width: 37rem; padding: 0 1rem; }
+    label { display: block; margin-block: .5rem; }
+    [role="alert"] { color: #9c2020; }
+    button, input, select { font: inherit; }
+    dialog { max-width: min(24rem, calc(100% - 4rem)); padding: 1.25rem; border: 1px solid #737373; }
+    dialog::backdrop { background: #12192777; }
+    :focus-visible { outline: 3px solid #135be6; outline-offset: 2px; }
+  </style>
+  <script src="/casebook-a11y.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <h1 lang="en">Multilingual A11y Casebook</h1>
+    <p id="variant" lang="en"></p>
+    <section id="collection-case" hidden>
+      <button type="button" id="create-page"></button>
+    </section>
+    <section id="validation-case" hidden>
+      <label for="form-language" id="form-language-label">Interface language</label>
+      <select id="form-language">
+        <option value="en" lang="en">English</option>
+        <option value="fr" lang="fr">Français</option>
+      </select>
+      <form id="profile-form" novalidate>
+        <label for="profile-name" id="profile-label">Name</label>
+        <input id="profile-name" autocomplete="off">
+        <button id="profile-save" type="submit">Save profile</button>
+        <p id="profile-error" role="alert" hidden></p>
+      </form>
+    </section>
+    <section id="dialog-case" hidden>
+      <button id="dialog-open" type="button">Open settings</button>
+      <dialog id="settings-dialog" aria-labelledby="dialog-title">
+        <h2 id="dialog-title">Settings</h2>
+        <label id="dialog-label" for="dialog-name">Display name</label>
+        <input id="dialog-name" autofocus>
+        <button id="dialog-language" type="button" lang="ja">日本語に切り替える</button>
+        <button id="dialog-close" type="button">Close</button>
+      </dialog>
+    </section>
+  </main>
+</body>
+</html>

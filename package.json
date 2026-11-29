@@ -9,9 +9,10 @@
   "scripts": {
     "qa": "node scripts/run-qa.js",
     "serve:demo": "node scripts/serve-demo.js",
-    "test": "npm run test:demo && npm run test:ime",
+    "test": "npm run test:demo && npm run test:ime && npm run test:scenarios",
     "test:demo": "node scripts/test-demo.js",
-    "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js"
+    "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js",
+    "test:scenarios": "node --test scripts/test-doctor-*.js scripts/test-scenarios.js"
   },
   "keywords": [
     "agent-skill",

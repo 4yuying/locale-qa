@@ -6,7 +6,7 @@
  *
  * Exit codes:
  *   0 = No blocking findings or missing required coverage
- *   1 = Findings met the severity threshold or required IME coverage was missing
+ *   1 = Findings met the severity threshold or required coverage was missing
  *   2 = CLI usage, configuration or execution error
  */
 
@@ -21,10 +21,23 @@ import { applyPseudoLocalization, runIntegrityProbe } from './probes/integrity.j
 import {
   imeRuntimeIssue, loadImeConfig, runImeBrowserJob, runImeSources, summarizeIme
 } from './ime.js';
+import { DOCTOR_MODULES, loadScenarioConfig } from './scenarios/config.js';
+import { runScenarioJob } from './scenarios/runtime.js';
+import { redactDiagnostic, redactUrl, scenarioIssues, summarizeScenarios } from './scenarios/report.js';
 
 const VALID_LOCALE_MODES = new Set(['none', 'query', 'path', 'cookie', 'storage']);
 const VALID_FAIL_ON = new Set(['critical', 'warning', 'none']);
-const VALID_CHECKS = new Set(['locale', 'ime', 'all']);
+const CHECK_MODULES = ['locale', 'ime', ...DOCTOR_MODULES];
+
+function redactReportLocations(report, key) {
+  if (Array.isArray(report)) return report.map((item) => redactReportLocations(item));
+  if (report && typeof report === 'object') {
+    return Object.fromEntries(Object.entries(report).map(([field, value]) => [field, redactReportLocations(value, field)]));
+  }
+  if (typeof report !== 'string') return report;
+  if (key === 'url') return redactUrl(report);
+  return ['message', 'reason', 'diagnostic'].includes(key) ? redactDiagnostic(report) : report;
+}
 
 function requireValue(flag, argv, index) {
   const next = argv[index + 1];
@@ -60,7 +73,7 @@ function parseArgs(argv) {
     locales: null,
     localeMode: null,
     localeParam: 'lang',
-    viewports: '1280x800,390x844',
+    viewports: null,
     pseudoLoc: false,
     waitMs: 150,
     concurrency: 2,
@@ -95,13 +108,22 @@ function parseArgs(argv) {
     else if (flag === '--fail-on') { args.failOn = requireValue(flag, argv, i); i++; }
     else if (flag === '--checks') { args.checks = requireValue(flag, argv, i); i++; }
     else if (flag === '--ime-config') { args.imeConfig = requireValue(flag, argv, i); i++; }
+    else if (flag === '--scenario-config') { args.scenarioConfig = requireValue(flag, argv, i); i++; }
+    else if (flag === '--require-coverage') { args.requireCoverage = requireValue(flag, argv, i); i++; }
+    else if (flag === '--casebook') { args.casebook = requireValue(flag, argv, i); i++; }
+    else if (flag === '--case') { args.caseFilter = requireValue(flag, argv, i); i++; }
     else if (flag === '--help' || flag === '-h') {
       console.log(`Usage: node scripts/run-qa.js [options]
 
 Options:
-  --url <URL>                Target URL (required for locale and synthetic checks; supports {locale} in path mode)
-  --checks <SET>             locale | ime | all (default: all with --ime-config, otherwise locale)
+  --url <URL>                Target URL for browser checks (supports {locale} in path mode)
+  --checks <SET>             Comma-separated locale,ime,data,unicode,journey,a11y, or all
+                             Default: all with a config, otherwise locale
   --ime-config <FILE>        JSON file for IME Doctor source files, scenarios and required coverage
+  --scenario-config <FILE>   JSON file for data, unicode, journey and a11y scenarios
+  --require-coverage <SET>   New doctor modules that must complete every configured scenario
+  --casebook <VARIANT>        Run fixed or broken fixtures on an isolated loopback server
+  --case <ID>                Run one casebook case by stable ID
   --locale <LOCALE>          Single expected locale code (e.g. zh-TW, ja, de, ar)
   --locales <L1,L2,...>      Comma-separated locales for matrix audit (e.g. en,ja,zh-Hant,de,ar)
   --locale-mode <MODE>       none | query | path | cookie | storage (default: query if --locales set, else none)
@@ -184,7 +206,7 @@ function clampDocumentClip(rect, docBounds, padding = 24) {
   return { x, y, width, height, docX, docY };
 }
 
-async function captureDefectCrop(page, issue, viewport, cropDir, localIndex) {
+async function captureDefectCrop(page, issue, viewport, cropDir, localIndex, screenshotOptions = {}) {
   const docBounds = await page.evaluate(() => ({
     width: Math.max(document.documentElement.scrollWidth, window.innerWidth),
     height: Math.max(document.documentElement.scrollHeight, window.innerHeight),
@@ -221,6 +243,7 @@ async function captureDefectCrop(page, issue, viewport, cropDir, localIndex) {
 
   try {
     await page.screenshot({
+      ...screenshotOptions,
       path: fullPath,
       fullPage: true,
       clip: { x: clipInfo.x, y: clipInfo.y, width: clipInfo.width, height: clipInfo.height }
@@ -294,17 +317,53 @@ async function runJobs(jobs, concurrency, run) {
 }
 
 export async function runQA(options) {
-  const checks = options.checks ?? (options.imeConfig != null ? 'all' : 'locale');
-  if (!VALID_CHECKS.has(checks)) throw new Error('Invalid --checks. Expected locale, ime or all.');
-  if (checks === 'locale' && options.imeConfig != null) {
-    throw new Error('--ime-config requires --checks ime or all.');
+  if (options.caseFilter && !options.casebook) throw new Error('--case requires --casebook.');
+  if (options.casebook) {
+    if (options.url || options.scenarioConfig != null) throw new Error('--casebook supplies its own local URL and scenario config.');
+    const { loadCasebook } = await import('./casebook/index.js');
+    const { startDemoServer } = await import('./serve-demo.js');
+    const scenarioConfig = await loadCasebook(options.casebook, options.caseFilter);
+    const checks = options.checks ?? [...new Set(scenarioConfig.scenarios.map(({ module }) => module))].join(',');
+    const { server, url } = await startDemoServer(0);
+    try {
+      return await runQA({ ...options, checks, casebook: null, caseFilter: null, scenarioConfig, url: `${url}/fixed.html`,
+        viewports: options.viewports ?? '1280x800' });
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   }
-  const localeEnabled = checks !== 'ime';
-  const imeEnabled = checks !== 'locale';
+  const selection = options.checks ?? (options.imeConfig != null || options.scenarioConfig != null ? 'all' : 'locale');
+  const checks = String(selection).split(',').map((item) => item.trim());
+  const allChecks = checks.length === 1 && checks[0] === 'all';
+  if (!allChecks && !checks.every((check) => CHECK_MODULES.includes(check))) {
+    throw new Error('Invalid --checks. Use locale,ime,data,unicode,journey,a11y or all.');
+  }
+  const selected = allChecks ? CHECK_MODULES : checks;
+  const localeEnabled = selected.includes('locale');
+  const imeEnabled = selected.includes('ime');
+  if (!imeEnabled && options.imeConfig != null) throw new Error('--ime-config requires selecting ime or all.');
+  const doctors = DOCTOR_MODULES.filter((module) => selected.includes(module));
+  if (!doctors.length && options.scenarioConfig != null) throw new Error('--scenario-config requires selecting a scenario doctor.');
+  const scenarioConfig = await loadScenarioConfig(options.scenarioConfig);
+  const doctorScenarios = scenarioConfig.scenarios.filter(({ module }) => doctors.includes(module));
+  const requiredCoverage = [...new Set([...scenarioConfig.requiredCoverage, ...(
+    options.requireCoverage == null ? [] : String(options.requireCoverage).split(',').map((item) => item.trim())
+  )])];
+  if (!requiredCoverage.every((module) => DOCTOR_MODULES.includes(module))) {
+    throw new Error('--require-coverage must list data, unicode, journey or a11y.');
+  }
+  if (!allChecks) {
+    for (const module of doctors) {
+      if (!doctorScenarios.some((scenario) => scenario.module === module)) {
+        throw new Error(`--checks ${module} requires at least one configured ${module} scenario.`);
+      }
+    }
+  }
   const imeConfig = imeEnabled ? await loadImeConfig(options.imeConfig) : null;
-  const needsBrowser = localeEnabled || Boolean(imeConfig?.scenarios.length);
+  const needsBrowser = localeEnabled || Boolean(imeConfig?.scenarios.length) ||
+    doctorScenarios.some((scenario) => !scenario.skipReason && !scenario.manualReason);
   if (needsBrowser && !options.url) {
-    throw new Error('--url is required for Locale QA and synthetic IME checks.');
+    throw new Error('--url is required for browser checks.');
   }
   const viewports = parseViewports(options.viewports || '1280x800,390x844');
   const localeMode = options.localeMode || (options.locales ? 'query' : 'none');
@@ -321,6 +380,10 @@ export async function runQA(options) {
   );
 
   if (options.url) validateBaseUrl(options.url, localeMode);
+  if (doctorScenarios.some((scenario) => !scenario.skipReason && !scenario.manualReason) &&
+      !/^https?:\/\//i.test(options.url ?? '')) {
+    throw new Error('Scenario doctors require an HTTP(S) test URL.');
+  }
 
   const selectedLocales = options.locales == null
     ? [options.locale || null]
@@ -349,10 +412,11 @@ export async function runQA(options) {
   const staticAudit = imeEnabled ? await runImeSources(imeConfig.sourceFiles) : { issues: [], results: [] };
   const executionErrors = [];
 
-  async function openContext(browser, { activeLocale, vp }, targetUrl, applyLocale = true) {
+  async function openContext(browser, { activeLocale, vp }, targetUrl, applyLocale = true, contextOptions = {}) {
     const context = await browser.newContext({
       viewport: { width: vp.width, height: vp.height },
-      locale: activeLocale || undefined
+      locale: activeLocale || undefined,
+      ...contextOptions
     });
     try {
       if (applyLocale && activeLocale && localeMode === 'cookie') {
@@ -472,6 +536,8 @@ export async function runQA(options) {
   let browserError;
   let results = [];
   let syntheticResults = [];
+  let doctorResults = [];
+  const doctorJobs = doctorScenarios.flatMap((scenario) => viewports.map((vp) => ({ scenario, vp })));
   const scenarioJobs = imeEnabled ? selectedLocales.flatMap((activeLocale) => viewports.flatMap(
     (vp) => imeConfig.scenarios.map((scenario) => ({
       activeLocale, vp, scenario, locale: activeLocale || 'auto',
@@ -483,7 +549,7 @@ export async function runQA(options) {
       try {
         browser = await chromium.launch();
       } catch (error) {
-        if (!imeEnabled) throw error;
+        if (!imeEnabled && !doctors.length) throw error;
         browserError = error;
         executionErrors.push({ probe: 'browser', message: error.message });
       }
@@ -493,7 +559,7 @@ export async function runQA(options) {
         try {
           return await runLocaleJob(browser, job);
         } catch (error) {
-          if (!imeEnabled) throw error;
+          if (!imeEnabled && !doctors.length) throw error;
           return { error: { probe: 'locale', url: job.targetUrl, locale: job.locale, viewport: job.vp.label, message: error.message } };
         }
       });
@@ -507,6 +573,38 @@ export async function runQA(options) {
         })
       );
     }
+    doctorResults = await runJobs(doctorJobs, concurrency, ({ scenario, vp }) => runScenarioJob({
+      browser, browserError, openContext, scenario, vp, adapter: scenarioConfig.adapter,
+      baseURL: localeMode === 'path'
+        ? buildTargetUrl(options.url, scenario.environment?.uiLanguage ?? options.locale, localeMode, localeParam)
+        : options.url,
+      captureEvidence: async (page, locator, row) => {
+        const screenshotOptions = {
+          mask: page.frames().map((frame) => frame.locator('input,textarea,[contenteditable],[data-private]')),
+          timeout: 3000
+        };
+        const safeId = scenario.id;
+        if (options.cropDir && scenario.evidence !== 'page' && locator && cropBudget.reserved < maxCrops) {
+          const rect = await locator.boundingBox({ timeout: 2000 });
+          if (!rect || cropBudget.reserved >= maxCrops) return null;
+          const index = ++cropBudget.reserved;
+          const cropPath = await captureDefectCrop(page, {
+            rect, severity: scenario.severity ?? 'critical', code: scenario.module, locale: safeId
+          }, vp, options.cropDir, index, screenshotOptions).catch((error) => {
+            cropBudget.reserved--;
+            throw error;
+          });
+          if (!cropPath) cropBudget.reserved--;
+          return cropPath ? { step: row.index, cropPath } : null;
+        }
+        if (options.screenshotDir && scenario.evidence === 'page') {
+          const screenshotPath = path.join(options.screenshotDir, `scenario-${safeId}-${vp.label}.png`);
+          await page.screenshot({ ...screenshotOptions, path: screenshotPath, fullPage: true });
+          return { step: row.index, screenshotPath };
+        }
+        return null;
+      }
+    }));
   } finally {
     await browser?.close();
   }
@@ -527,6 +625,10 @@ export async function runQA(options) {
     const runtimeIssues = syntheticResults.map((result, index) => imeRuntimeIssue(result, scenarioJobs[index].scenario));
     allIssues.push(...[...staticAudit.issues, ...runtimeIssues].filter((issue) => issue && !ignoredCodes.has(issue.code)));
   }
+  const scenarioReport = doctors.length || requiredCoverage.length
+    ? summarizeScenarios(doctors, requiredCoverage, doctorJobs, doctorResults)
+    : null;
+  allIssues.push(...scenarioIssues(doctorResults, doctorJobs).filter((issue) => !ignoredCodes.has(issue.code)));
 
   const numberedIssues = allIssues.map((issue, idx) => ({
     id: `LLQA-${String(idx + 1).padStart(3, '0')}`,
@@ -536,9 +638,10 @@ export async function runQA(options) {
   const criticalCount = numberedIssues.filter((i) => i.severity === 'critical').length;
   const warningCount = numberedIssues.filter((i) => i.severity === 'warning').length;
   const cropsSaved = numberedIssues.filter((i) => Boolean(i.cropPath)).length;
-  const hasExecutionError = executionErrors.length > 0 || ime?.status === 'execution-error';
+  const hasExecutionError = executionErrors.length > 0 || ime?.status === 'execution-error' ||
+    doctorResults.some(({ outcome }) => outcome === 'execution_error');
 
-  return {
+  const report = {
     url: options.url ?? null,
     locales: localeList.map((l) => l || (pseudoLoc ? 'pseudo' : 'auto')),
     pseudoLoc,
@@ -550,13 +653,17 @@ export async function runQA(options) {
       runsCompleted: matrix.length,
       cropsSaved,
       passed: criticalCount === 0 && !hasExecutionError && !ime?.missingRequiredCoverage.length &&
-        (localeEnabled || ime?.results.some((result) => ['passed', 'failed', 'needs-review'].includes(result.outcome)))
+        !scenarioReport?.missingRequiredCoverage.length &&
+        (localeEnabled || ime?.results.some((result) => ['passed', 'failed', 'needs-review'].includes(result.outcome)) ||
+          doctorResults.some(({ outcome }) => ['passed', 'failed'].includes(outcome)))
     },
     matrix,
     issues: numberedIssues,
     ...(ime ? { ime } : {}),
+    ...(scenarioReport ? { schemaVersion: 2, scenarios: scenarioReport } : {}),
     ...(executionErrors.length ? { executionErrors } : {})
   };
+  return scenarioReport ? redactReportLocations(report) : report;
 }
 
 function isMainModule() {
@@ -582,7 +689,7 @@ if (isMainModule()) {
       console.log(JSON.stringify(report, null, 2));
     } else {
       console.log(`\n[locale-layout-qa] ${report.url || 'local source'}`);
-      const runLabel = report.ime ? 'Locale QA run(s)' : 'run(s)';
+      const runLabel = report.ime || report.scenarios ? 'Locale QA run(s)' : 'run(s)';
       console.log(
         `Summary: ${report.summary.criticalCount} critical, ${report.summary.warningCount} warning(s) across ${report.summary.runsCompleted} ${runLabel}` +
         (report.summary.cropsSaved ? ` (${report.summary.cropsSaved} crop(s) saved)` : '')
@@ -614,6 +721,18 @@ if (isMainModule()) {
           }
         }
       }
+      if (report.scenarios) {
+        console.log('Scenario doctors');
+        for (const [module, coverage] of Object.entries(report.scenarios.coverage)) {
+          console.log(`  ${module}: ${coverage.status} (${coverage.completed}/${coverage.planned} completed)`);
+        }
+        if (report.scenarios.missingRequiredCoverage.length) {
+          console.log(`  Missing required coverage: ${report.scenarios.missingRequiredCoverage.join(', ')}`);
+        }
+        for (const result of report.scenarios.results) {
+          console.log(`  - [${result.module}][${result.outcome}] ${result.id} @ ${result.environment.viewport}${result.reason ? `: ${result.reason}` : ''}`);
+        }
+      }
       for (const error of report.executionErrors || []) {
         console.log(`  - [execution-error] ${error.probe}: ${error.message}`);
       }
@@ -622,10 +741,12 @@ if (isMainModule()) {
       }
     }
 
-    if (report.executionErrors?.length || report.ime?.status === 'execution-error') {
+    if (report.executionErrors?.length || report.ime?.status === 'execution-error' ||
+        report.scenarios?.results.some(({ outcome }) => outcome === 'execution_error')) {
       process.exitCode = 2;
     } else if (
       report.ime?.missingRequiredCoverage.length ||
+      report.scenarios?.missingRequiredCoverage.length ||
       (args.failOn === 'critical' && report.summary.criticalCount > 0) ||
       (args.failOn === 'warning' && report.summary.totalIssues > 0)
     ) {

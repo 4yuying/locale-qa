@@ -83,10 +83,22 @@ npm run test:ime
 
 The sample config intentionally includes a faulty chat. Both audit commands write a report and exit with status 1. With no `--ime-config` or `--checks` flag, the command runs the existing Locale QA probes. See the [configuration and manual testing guide](./references/ime-doctor.md), [research notes](./references/ime-research.md), and [generated example report](./references/ime-example-report.json).
 
+## Scenario doctors and casebook
+
+Locale Data Doctor checks canonical numbers, currencies, dates, and time-zone behavior. Unicode & Form Doctor checks text round-tripping, normalization, truncation, searches, and international forms. Locale Journey Doctor checks business outcomes across locale changes. Multilingual A11y Doctor checks Chromium's computed semantics, language, and focus.
+
+```bash
+npm run qa -- --casebook fixed --require-coverage data,unicode,journey,a11y
+npm run qa -- --casebook broken --out qa-report-casebook.json
+npm run test:scenarios
+```
+
+The casebook supplies a local server and 22 faulty and corrected pairs. The intentionally broken command exits `1`. Run your own scenarios with `--scenario-config` and select one or more checks with `--checks data,unicode,journey,a11y`. See the [scenario guide](./references/scenario-doctors.md) and the [case catalog](./references/locale-bug-casebook.md).
+
 ### Exit Codes
 
-- `0` means the configured gate found no blocking result. Read `ime.coverage` to see which IME checks ran.
-- `1` means findings reached the `--fail-on` threshold or required IME coverage is missing.
+- `0` means the configured gate found no blocking result. Read `ime.coverage` and `scenarios.coverage` to see which checks ran.
+- `1` means findings reached the `--fail-on` threshold or required coverage is missing.
 - `2` means invalid arguments, invalid configuration, or an execution error. If a configured IME check crashes, the report records the error when available.
 
 ## License

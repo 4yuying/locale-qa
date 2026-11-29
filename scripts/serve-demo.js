@@ -8,6 +8,7 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createCasebookApi } from './casebook/fixture-api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEMO_DIR = path.resolve(__dirname, '../demo');
@@ -22,7 +23,12 @@ const MIME = {
 };
 
 export function startDemoServer(port = Number(process.env.PORT) || 4173) {
+  const casebookApi = createCasebookApi();
   const server = http.createServer(async (req, res) => {
+    if ((req.url || '').startsWith('/casebook-api/')) {
+      await casebookApi(req, res);
+      return;
+    }
     let reqPath;
     try {
       reqPath = decodeURIComponent((req.url || '/').split('?')[0]);

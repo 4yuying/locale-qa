@@ -71,6 +71,21 @@ npm run qa -- --checks all --url http://127.0.0.1:4173/fixed.html --locale zh-TW
 
 範例設定包含刻意有問題的聊天輸入框。兩個指令都會產生報告並回傳結束碼 1。報告的 `ime.coverage` 會分別列出靜態、合成和原生測試的涵蓋情況。詳細設定及手動流程請見 [IME Doctor 指南](./references/ime-doctor.md)。
 
+## 多語資料、表單、流程與無障礙
+
+- **Locale Data Doctor** 比較十進位金額、比例、單位與日期時間在儲存及讀回後的語意。
+- **Unicode & Form Doctor** 檢查文字往返、正規化、截短、搜尋紀錄與國際表單。
+- **Locale Journey Doctor** 驗證切換語言或地址國家後，草稿、購物車、必填欄位及流程結果。
+- **Multilingual A11y Doctor** 讀取 Chromium 計算後的名稱、描述、角色與狀態，並比對焦點及語言。
+
+```bash
+npm run qa -- --casebook fixed --require-coverage data,unicode,journey,a11y
+npm run qa -- --casebook broken --out qa-report-casebook.json
+npm run test:scenarios
+```
+
+案例庫內建 22 組故障／修復配對與本機 API。故障版應回傳結束碼 1。使用 `--scenario-config` 接入自己的測試環境，並用 `--checks data,unicode,journey,a11y` 選擇模組。詳細欄位、證據及 CI 用法請見 [情境指南](./references/scenario-doctors.md) 與 [案例目錄](./references/locale-bug-casebook.md)。
+
 ## 授權
 
 MIT

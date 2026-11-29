@@ -1,6 +1,6 @@
 ---
 name: locale-layout-qa
-description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification.
+description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification. Scenario doctors cover locale data, Unicode and international forms, user journeys, and multilingual accessibility.
 ---
 
 # locale-layout-qa
@@ -71,12 +71,25 @@ Follow this exact priority order when fixing issues reported by `run-qa.js`:
 5. Change the smallest responsible handler or value update. Follow the framework's event model and product behavior. Keep ordinary shortcuts, typing, search, and form submission working. A compatibility fallback needs evidence from the affected browser and input method.
 6. Re-run the failing scenario, then ordinary typing and the intended action. Check consecutive composition sessions for extra actions and run the relevant layout, font, and integrity probes again. Report which checks ran, which failed or were inconclusive, and which browser and input-method combinations still need native verification.
 
+## Scenario doctor repair loop
+
+1. Pick the fields and actions that could change a user's saved data or the outcome of a process. Use `data` for canonical numbers and dates, `unicode` for text and international forms, `journey` for a localized flow, and `a11y` for computed semantics and focus.
+2. Write an independent expectation with stable selectors, fixed inputs, and explicit completion conditions. Record interface language, browser locale, market, address country, phone region, currency, and time zones separately when relevant. Create a disposable test record and declare cleanup.
+3. Run `node scripts/run-qa.js --checks <modules> --url <test-url> --scenario-config <file> --json`. Use `--checks all` for the combined report. Try `node scripts/run-qa.js --casebook fixed --case localized-money --json` for a complete working scenario.
+4. Read `scenarios.coverage` and the precise step. Compare outgoing payloads, API read-back, DOM, and computed accessibility evidence before choosing a fix. Investigate execution errors, unsupported outcomes, and version drift separately from assertion failures.
+5. Apply the smallest fix, re-run the same scenario, and run affected layout or IME checks. State what was verified in Chromium and what needs native IME, a screen reader, a third-party test environment, or human verification.
+
+See the [scenario guide](./references/scenario-doctors.md) for adapters, evidence privacy, and CI gates, and the [casebook](./references/locale-bug-casebook.md) for reproducible cases.
+
 ## CLI Options & Exit Codes
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `--url` | *(required for browser checks)* | Target URL to audit (supports `{locale}` in `path` mode) |
-| `--checks` | `locale` / `all` with IME config | `locale`, `ime`, or `all` |
+| `--checks` | `locale` / `all` with a config | Comma-separated `locale,ime,data,unicode,journey,a11y` or `all` |
+| `--scenario-config` | *(disabled)* | JSON file with scenario definitions and required coverage |
+| `--require-coverage` | *(disabled)* | Scenario doctors that must complete their configured checks |
+| `--casebook` / `--case` | *(disabled)* | Run local `fixed` or `broken` cases, optionally by stable ID |
 | `--ime-config` | *(disabled)* | JSON file with IME sources, browser scenarios, and required coverage |
 | `--locale` | auto | Single expected locale code (e.g. `zh-TW`, `ja`, `de`, `ar`) |
 | `--locales` | *(single)* | Comma-separated locale matrix (e.g. `en,ja,zh-Hant,de,ar`) |
@@ -96,5 +109,5 @@ Follow this exact priority order when fixing issues reported by `run-qa.js`:
 | `--fail-on` | `critical` | Exit non-zero on `critical`, `warning`, or `none` |
 
 - Exit `0` means the configured gate found no blocking result. Check `ime.coverage` for the evidence modes exercised.
-- Exit `1` means findings reached the failure threshold or required IME coverage is missing.
+- Exit `1` means findings reached the failure threshold or required coverage is missing.
 - Exit `2` means invalid arguments or configuration, or an execution error.
