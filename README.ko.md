@@ -34,33 +34,32 @@ Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로�
 
 ## 빠른 시작
 
-Node.js 22 이상을 사용하고 저장소 루트에서 의존성과 Chromium을 설치한 뒤 데모 서버를 실행합니다.
+**사전 요구 사항:** **Node.js 22 이상**과 `git`(게시된 npm 패키지를 가정하지 않고 저장소 체크아웃에서 직접 실행합니다).
 
 ```bash
+git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
 npm ci
 npx playwright install chromium
-npm run serve:demo
 ```
 
-4173 포트가 사용 중이면 `PORT=4174 npm run serve:demo`처럼 빈 포트를 지정하고 출력된 주소를 사용하세요.
-
-서버를 켜 둔 상태에서 다른 터미널을 열어 첫 검사를 실행합니다.
+- `4yuying/locale-qa`가 비공개인 동안에는 인증된 방법(예: `gh repo clone 4yuying/locale-qa`)으로 클론하세요. Linux / CI 환경에서는 `npx playwright install --with-deps chromium`과 `fonts-noto-cjk` 설치가 필요합니다.
+- **터미널 1**(`locale-qa/` 내부)에서 `npm run serve:demo`를 실행합니다(4173 포트가 사용 중이면 `PORT=4174 npm run serve:demo`).
+- **터미널 2**(같은 `locale-qa/` 내부)에서 첫 검사를 실행합니다:
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/broken.html \
   --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
 ```
 
-`broken.html`에는 의도적인 다국어 결함이 포함되어 있어 **종료 코드 `1`**(정상 검출 의미), `7 critical, 0 warning(s)`, `qa-shots/` 내 요소 캡처 6장, `qa-report.json`이 출력됩니다.
-
-같은 뷰포트로 수정된 데모를 다시 실행해 통과(**종료 코드 `0`**)를 확인하세요.
+`broken.html`에는 의도적인 다국어 결함이 포함되어 있어 **종료 코드 `1`**(정상 검출 의미), `qa-report.json`, `qa-shots/` 요소 캡처가 출력됩니다(CJK 글꼴이 설치된 기준 환경에서는 `7 critical, 0 warning(s)`과 캡처 6장이 보고되며 OS/글꼴에 따라 건수가 달라질 수 있습니다). 같은 뷰포트로 수정된 데모를 다시 실행해 통과(**종료 코드 `0`**)를 확인하세요.
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-직접 개발 중인 앱을 검사하려면 `--url`을 로컬 개발/테스트 주소로 바꾸세요. 번역을 비동기로 불러오는 페이지는 `--ready-selector '#app-ready'`를 함께 지정할 수 있습니다(첫 번째 표시 요소를 최대 10초 대기).
+별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json`을 실행하세요. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
 
 ---
 
@@ -110,7 +109,7 @@ JSON 보고서에는 규칙 코드, 선택자 또는 소스 위치, 픽셀 예�
 | --- | --- |
 | `0` | 설정한 기준을 통과했습니다(실제 실행 범위는 `coverage`에서 반드시 확인하세요). |
 | `1` | 지정한 `--fail-on` 심각도 기준에 도달했거나 필수 커버리지가 누락되었습니다. |
-| `2` | 인수·설정 오류, 브라우저/네트워크 실패 또는 처리되지 않은 페이지 예외(`execution_error`). |
+| `2` | 인수·설정 오류, 브라우저/네트워크 실패 또는 탐색·준비·프로브·시나리오 관찰 중 발생한 처리되지 않은 페이지 JavaScript 예외(`execution_error`. `--fail-on none`으로도 숨겨지지 않으며 일반 `console.error()`만으로는 실패하지 않습니다). |
 
 ### 결함 사례집 예제 (`raw-roundtrip`)
 

@@ -1,0 +1,123 @@
+# Example GitHub Actions workflow for running Locale QA against YOUR OWN repository.
+# Copy this file to .github/workflows/locale-qa.yml in your application repository and
+# replace the marked placeholders (APP_START_CMD, APP_URL, READY_SELECTOR, locales, config).
+#
+# Notes:
+# - Locale QA is checked out at a pinned commit SHA; do not assume a published npm package
+#   or unverified release tag.
+# - While 4yuying/locale-qa is private, add a repository secret named LOCALE_QA_REPO_TOKEN
+#   containing a fine-grained PAT (or GitHub App token) with Contents: Read-only access to
+#   4yuying/locale-qa. Do NOT make 4yuying/locale-qa public to bypass authentication.
+# - Do NOT add continue-on-error: true or swallow Locale QA's exit code on required checks.
+
+name: Locale QA
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  locale-qa:
+    name: Multilingual QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Replace with your application's local test server command and loopback URL.
+      APP_START_CMD: npm run dev -- --host 127.0.0.1 --port 3000
+      APP_URL: http://127.0.0.1:3000
+      READY_SELECTOR: "#app-ready"
+      LOCALE_QA_DIR: .tools/locale-qa
+      QA_ARTIFACTS_DIR: qa-artifacts
+    steps:
+      - name: Checkout application repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Locale QA tool
+        uses: actions/checkout@v4
+        with:
+          repository: 4yuying/locale-qa
+          # Pinned verified commit SHA from 4yuying/locale-qa (update intentionally after verification).
+          ref: f3601e1fb0d6a2406d64f0ab4c0fabd41199cb4d
+          path: ${{ env.LOCALE_QA_DIR }}
+          # Required while 4yuying/locale-qa is private; omit only if the tool repo is public.
+          token: ${{ secrets.LOCALE_QA_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install CJK sans-serif fonts for accurate font forensics
+        run: sudo apt-get update && sudo apt-get install -y fonts-noto-cjk
+
+      - name: Install application dependencies
+        run: npm ci
+
+      - name: Install Locale QA dependencies and Chromium
+        working-directory: ${{ env.LOCALE_QA_DIR }}
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Start test app and run Locale QA
+        run: |
+          set -euo pipefail
+          mkdir -p "$QA_ARTIFACTS_DIR"
+
+          # Start your application in the background and record its log.
+          bash -c "$APP_START_CMD" > "$QA_ARTIFACTS_DIR/app-server.log" 2>&1 &
+          SERVER_PID=$!
+
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+            wait "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          # Wait until the server responds with HTTP 2xx/3xx (fail fast if process exits).
+          READY=0
+          for _ in $(seq 1 30); do
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Application server exited before becoming ready." >&2
+              cat "$QA_ARTIFACTS_DIR/app-server.log" >&2 || true
+              exit 2
+            fi
+            if curl -fsS -o /dev/null "$APP_URL"; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Application server at $APP_URL did not become ready within 30s." >&2
+            cat "$QA_ARTIFACTS_DIR/app-server.log" >&2 || true
+            exit 2
+          fi
+
+          # Run Locale QA from your application repo root so relative paths resolve here.
+          # Example 1 (default): direct page checks across locales & viewports.
+          # Example 2 (with scenarios): add --checks locale,journey --scenario-config qa/scenarios.json --require-coverage journey
+          node "$LOCALE_QA_DIR/scripts/run-qa.js" \
+            --url "$APP_URL" \
+            --locales en,de,ja,zh-TW \
+            --locale-mode query \
+            --locale-param lang \
+            --viewports 1280x800,390x844 \
+            --ready-selector "$READY_SELECTOR" \
+            --crop-dir "$QA_ARTIFACTS_DIR/crops" \
+            --out "$QA_ARTIFACTS_DIR/qa-report.json"
+
+      - name: Upload QA report and failure evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: locale-qa-artifacts
+          path: ${{ env.QA_ARTIFACTS_DIR }}/
+          if-no-files-found: ignore
+          retention-days: 7
