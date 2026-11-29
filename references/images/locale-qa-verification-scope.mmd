@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph P["Direct Page Checks (--url only · read-only)"]
+    P1["Layout & Geometry\nTEXT_TRUNCATED · Overflow · SIBLING_COLLISION"]
+    P2["CDP Font Forensics\nMissing html lang · CJK serif fallback · Missing glyphs"]
+    P3["Translation & RTL Integrity\nLeaked keys · Unresolved placeholders · Missing dir=rtl"]
+    P4["Matrix & Pseudo-Localization\nMultiple locales x viewports · +35% --pseudo-loc"]
+  end
+
+  subgraph S["Configured Scenarios (--scenario-config / --ime-config)"]
+    S1["IME Doctor (--ime-config)\nStatic JS/TS/JSX/TSX scan + Synthetic IME scenarios"]
+    S2["Data Doctor (--checks data)\nDecimals · Money · % · Units · Dates · Time zones & DST"]
+    S3["Unicode & Forms (--checks unicode)\nAPI read-back · Grapheme limits · NFC/NFD · Mononyms · Phone/Address"]
+    S4["Journeys & A11y (--checks journey,a11y)\nLanguage switch drafts · Required fields · Iframe sync · Computed A11y tree"]
+  end
+
+  subgraph M["Manual & External Verification Still Required"]
+    M1["Native OS IME & Candidate UI\nmacOS · Windows · Linux · Mobile keyboards"]
+    M2["Assistive Technology Announcements\nVoiceOver · NVDA · JAWS"]
+    M3["Non-Chromium Browsers\nSafari (WebKit) · Firefox (Gecko)"]
+    M4["Live Third-Party & Delivery Checks\nReal phone reachability · Postal delivery · External embeds"]
+  end

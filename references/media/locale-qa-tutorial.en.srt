@@ -1,0 +1,116 @@
+1
+00:00:00,500 --> 00:00:05,000
+Welcome to Locale QA. In this walkthrough, we will install dependencies,
+run a reproducible check, inspect evidence, and verify a fix.
+
+2
+00:00:05,300 --> 00:00:11,000
+From a checkout of the repository using Node.js 22 or later,
+run npm ci, then npx playwright install chromium.
+
+3
+00:00:11,300 --> 00:00:15,800
+Note that the package, CLI bin, and skill ID keep the name locale-layout-qa
+for compatibility with existing scripts.
+
+4
+00:00:16,100 --> 00:00:19,400
+Run npm run qa -- --help to confirm the CLI is ready.
+
+5
+00:00:19,900 --> 00:00:24,500
+Next, start the built-in local demo server with npm run serve:demo.
+
+6
+00:00:24,800 --> 00:00:31,000
+It binds locally on 127.0.0.1:4173 and serves broken.html,
+fixed.html, and ime.html.
+
+7
+00:00:31,300 --> 00:00:37,300
+Keep this terminal open. On broken.html, notice the clipped German button,
+overlapping badges, leaked key, and left-aligned Arabic text.
+
+8
+00:00:37,900 --> 00:00:43,500
+In a second terminal, run npm run qa against broken.html at 1280×800
+with --crop-dir qa-shots and --out qa-report.json.
+
+9
+00:00:43,800 --> 00:00:49,200
+Locale QA reports 7 critical findings, saves 6 element crops,
+and exits with status code 1.
+
+10
+00:00:49,500 --> 00:00:55,800
+Exit code 1 does not mean your install failed — broken.html contains
+intentional defects, so exit 1 proves Locale QA detected them.
+
+11
+00:00:56,100 --> 00:01:01,400
+Exit 0 means configured gates passed; exit 1 means findings or missing coverage;
+exit 2 means a configuration or execution error.
+
+12
+00:01:01,900 --> 00:01:08,000
+Open qa-report.json to inspect LLQA-001. It reports TEXT_TRUNCATED
+on button.btn-de with exact pixelBudget metrics: 140px container vs 248px content.
+
+13
+00:01:08,400 --> 00:01:15,500
+Alongside the recommendation, cropPath points to a 24px-padded red-boxed PNG
+showing "Datenschutzein..." clipped inside the button.
+
+14
+00:01:15,900 --> 00:01:22,500
+Developers and coding agents read the JSON report first,
+then inspect element crops only when DOM metrics alone are ambiguous.
+
+15
+00:01:22,800 --> 00:01:27,400
+Use --json to print machine-readable output directly to stdout for agent workflows.
+
+16
+00:01:27,900 --> 00:01:34,200
+Next, a developer or coding agent applies the CSS and HTML fixes:
+min-width with wrapping, flex gap, html lang, CJK sans stack, and dir="rtl".
+
+17
+00:01:34,600 --> 00:01:41,500
+Locale QA never edits your app code automatically.
+Now re-run the exact same check against fixed.html at 1280×800.
+
+18
+00:01:41,900 --> 00:01:48,200
+The summary drops from 7 critical findings to 0 critical and 0 warnings,
+exiting with status code 0.
+
+19
+00:01:48,600 --> 00:01:53,400
+The full German label "Datenschutzeinstellungen verwalten" fits cleanly,
+badges have spacing, and Arabic renders right-to-left.
+
+20
+00:01:53,900 --> 00:02:01,200
+Ready to test interactive flows? Run IME Doctor with --checks ime
+and --ime-config demo/ime-scenarios.json.
+
+21
+00:02:01,500 --> 00:02:07,500
+This synthetic IME scenario catches chat-faulty sending on Enter during composition,
+while noting native OS IME still needs manual testing.
+
+22
+00:02:07,800 --> 00:02:15,400
+Or run the built-in 22-pair Bug Casebook, such as --casebook broken --case raw-roundtrip,
+which proves HTTP 200 save can still drop 𠮷 and 👩🏽‍💻 on API read-back.
+
+23
+00:02:15,900 --> 00:02:22,500
+Remember: exit 0 means configured gates passed — not that every scenario or OS behavior was tested.
+Always inspect report coverage, and manually verify native IME, screen readers, and non-Chromium browsers.
+
+24
+00:02:22,900 --> 00:02:29,600
+Replace --url with your own development or test page to start auditing today.
+See SKILL.md, references/ime-doctor.md, and references/scenario-doctors.md for next steps.

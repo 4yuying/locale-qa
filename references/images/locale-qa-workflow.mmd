@@ -1,0 +1,7 @@
+flowchart LR
+  A["1. Configure Target\n--url for page checks\nOptional --scenario-config / --ime-config"] --> B["2. Run Locale QA CLI\nPlaywright + Chromium + CDP\nnpm run qa -- ..."]
+  B --> C["3. Inspect Evidence & Coverage\nExit 1 on findings or missing coverage\nJSON report · selectors · api_readback · crops"]
+  C --> D["4. Fix by Developer or Agent\nCSS / HTML lang & dir / IME guard / API storage\n(Not auto-applied by Locale QA)"]
+  D --> E["5. Re-run Same Check\nSame viewport, locale & assertions\nExit 0 = configured gate passed"]
+  E --> F["6. Review Coverage & Manual Checks\nInspect coverage summary\nNative OS IME · Screen readers · Other browsers"]
+  E -. "Still failing (Exit 1)" .-> C
