@@ -59,7 +59,7 @@ Use an HTTP or HTTPS development or test environment with mock submissions, loca
 }
 ```
 
-This example assumes the config is next to `demo/ime.js`. Source paths are relative to the JSON file and can also be absolute. `route` is optional and resolves against the target URL on the same origin. It can include `{locale}`, and query-mode Locale QA supplies the configured locale query parameter. Runtime scenarios use the selected locale and viewport matrix with a fresh browser context for each scenario. In a combined pseudo-localization run, the layout page gets pseudo-localized and the scenario uses an unmodified page.
+This example assumes the config is next to `demo/ime.js`. Source paths are relative to the JSON file and can also be absolute. `route` is optional and resolves against the target URL on the same origin. It can include `{locale}` (which requires `--locale` or `--locales`), and query-mode Locale QA supplies the configured locale query parameter. Runtime scenarios use the selected locale and viewport matrix with a fresh browser context for each scenario. In a combined pseudo-localization run, the layout page gets pseudo-localized and the scenario uses an unmodified page.
 
 | Field | Behavior |
 | --- | --- |

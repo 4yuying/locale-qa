@@ -63,7 +63,7 @@ A URL runs the default **page checks** for layout, fonts, and translation integr
 
 ## Reports, agents, and CI
 
-The JSON report includes rule codes and selectors or source locations. Scenario results add the failed step, environment, actual and expected values, and the evidence source. Evidence can come from the DOM, a request payload, an API read-back, or Chromium's accessibility tree. Eligible findings can include cropped screenshots. Use the coverage section to see what ran.
+The JSON report includes rule codes and selectors or source locations. Scenario results add the failed step, environment, actual and expected values, and the evidence source — and the terminal summary prints the evidence source and expected vs. observed values directly (respecting `redact: true`). Evidence can come from the DOM, a request payload, an API read-back, or Chromium's accessibility tree. Eligible findings can include cropped screenshots. Use the coverage section to see what ran.
 
 Use test accounts and synthetic data. Screenshots are opt-in and mask form controls and elements marked `data-private`. Reports may still include readable page text, source excerpts, or selected scenario values. Review evidence before sharing.
 
