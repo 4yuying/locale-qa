@@ -102,7 +102,12 @@ async function initialize() {
   byId('country').addEventListener('change', () => {
     updateAddressPolicy();
     update('status', 'Idle');
+    delete byId('status').dataset.submission;
   });
+  byId('address-form').addEventListener('invalid', () => {
+    update('status', 'Blocked by field validation');
+    byId('status').dataset.submission = 'complete';
+  }, true);
   listen('address-form', async () => {
     const country = textOf('country');
     const value = { country, lineOne: textOf('line-one'), postal: country === 'HK' ? null : textOf('postal') };
@@ -114,8 +119,11 @@ async function initialize() {
 function listen(id, action) {
   byId(id).addEventListener('submit', async (event) => {
     event.preventDefault();
+    const status = byId('status');
+    status.dataset.submission = 'pending';
     try {
       await action();
+      status.dataset.submission = 'complete';
     } catch {
       update('status', 'The API request could not complete');
     }

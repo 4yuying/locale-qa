@@ -25,14 +25,30 @@ async function runCli(args, env = process.env) {
   }
 }
 
+function readCasebookRun(run, expectedOutcome, expectedExitCode) {
+  let report;
+  try {
+    report = JSON.parse(run.stdout);
+  } catch {
+    assert.fail(`Casebook did not return JSON (exit ${run.code}): ${run.stderr || run.stdout.slice(0, 2000)}`);
+  }
+  const unexpected = (report.scenarios?.results ?? [])
+    .filter(({ outcome }) => outcome !== expectedOutcome)
+    .map(({ id, outcome, reason, steps, cleanup }) => ({
+      id, outcome, reason,
+      steps: steps.filter(({ outcome: stepOutcome }) => stepOutcome !== 'passed'),
+      cleanup: cleanup.filter(({ outcome: stepOutcome }) => stepOutcome !== 'passed')
+    }));
+  assert.equal(run.code, expectedExitCode, JSON.stringify({
+    gate: report.gate, coverage: report.scenarios?.coverage, errors: report.executionErrors, unexpected, stderr: run.stderr
+  }, null, 2));
+  return report;
+}
+
 test('casebook proves paired app behavior across all four modules', async () => {
   const args = ['--viewports', '1280x800', '--concurrency', '4', '--require-coverage', modules.join(','), '--json'];
-  const fixedRun = await runCli(['--casebook', 'fixed', ...args]);
-  assert.equal(fixedRun.code, 0, fixedRun.stderr || fixedRun.stdout.slice(0, 2000));
-  const brokenRun = await runCli(['--casebook', 'broken', ...args]);
-  assert.equal(brokenRun.code, 1, brokenRun.stderr || brokenRun.stdout.slice(0, 2000));
-  const fixed = JSON.parse(fixedRun.stdout);
-  const broken = JSON.parse(brokenRun.stdout);
+  const fixed = readCasebookRun(await runCli(['--casebook', 'fixed', ...args]), 'passed', 0);
+  const broken = readCasebookRun(await runCli(['--casebook', 'broken', ...args]), 'failed', 1);
   assert.equal(fixed.schemaVersion, 2);
   assert.equal(fixed.summary.passed, true);
   assert.equal(broken.summary.passed, false);
@@ -54,10 +70,53 @@ test('casebook proves paired app behavior across all four modules', async () => 
     assert.ok(broken.issues.some(({ scenarioId }) => scenarioId === result.id));
     assert.ok(result.cleanup.every(({ outcome }) => outcome === 'passed'));
   }
+  assert.ok(broken.issues.some(({ caseId, actual }) =>
+    caseId === 'address-country' && actual === 'Blocked by field validation'));
   assert.ok(broken.issues.some(({ evidence }) => evidence.source === 'browser_accessibility'));
   assert.ok(broken.issues.some(({ evidence }) => evidence.source === 'api_readback'));
   assert.ok(broken.issues.some(({ evidence }) => evidence.source === 'request_payload'));
   assert.equal(fixed.scenarios.coverage.a11y.evidenceCoverage.native, 'manual_required');
+});
+
+test('casebook records a rejected submission without polling for success', async (t) => {
+  const { server, url } = await startDemoServer(0);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const [serveDemo] = server.listeners('request');
+  const fixture = await fs.readFile(new URL('../demo/casebook-unicode.html', import.meta.url), 'utf8');
+  // Simulate an observation becoming unavailable after the first read of
+  // the terminal rejection. Re-reading this outcome should be unnecessary.
+  const page = fixture.replace('</body>', `<script>
+    const status = document.getElementById('status');
+    const readText = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'innerText').get;
+    let rejectionReads = 0;
+    Object.defineProperty(status, 'innerText', {
+      get() {
+        const value = readText.call(this);
+        if (value === 'Rejected by API' && ++rejectionReads > 1) {
+          throw new Error('Fixture status read unavailable');
+        }
+        return value;
+      }
+    });
+  </script></body>`);
+  server.removeListener('request', serveDemo);
+  server.on('request', (request, response) => {
+    if (new URL(request.url, url).pathname !== '/casebook-unicode.html') return serveDemo(request, response);
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
+  });
+  const { loadCasebook } = await import('./casebook/index.js');
+  for (const [variant, outcome, exitCode] of [['broken', 'failed', 1], ['fixed', 'passed', 0]]) {
+    const report = await runQA({
+      url, checks: 'unicode', viewports: '800x600',
+      scenarioConfig: await loadCasebook(variant, 'one-part-name')
+    });
+    const [result] = report.scenarios.results;
+    assert.equal(report.gate.exitCode, exitCode, JSON.stringify(result));
+    assert.equal(result.outcome, outcome);
+    assert.deepEqual(report.issues.map(({ actual }) => actual),
+      variant === 'broken' ? ['Rejected by API', '400', "Amélie O'Connor-Sato"] : []);
+    assert.equal(result.cleanup[0].outcome, 'passed');
+  }
 });
 
 test('shared report combines Locale QA, IME Doctor, and explicitly configured scenarios', async () => {

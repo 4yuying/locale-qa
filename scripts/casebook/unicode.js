@@ -24,6 +24,9 @@ const observed = (selector, expected) => ({
 });
 const ready = () => observed('#ready', 'Ready');
 const saved = () => observed('#status', 'Saved');
+const submissionComplete = {
+  op: 'wait', selector: '#status', read: 'attr', attribute: 'data-submission', expected: 'complete'
+};
 const exactText = { kind: 'text', normalization: 'preserve' };
 const nfcText = { kind: 'text', normalization: 'NFC' };
 const rules = {
@@ -156,7 +159,8 @@ export const cases = [
       fill('#display-name', '雪'),
       dom('#display-name', 'value', '雪', exactText),
       click('#save-name'),
-      saved(),
+      submissionComplete,
+      dom('#status', 'text', 'Saved'),
       dom('#http-status', 'text', '200'),
       stored('displayName', '雪', exactText)
     ]
@@ -203,7 +207,8 @@ export const cases = [
       fill('#postal', ''),
       fill('#line-one', '測試路 1 號'),
       click('#save-address'),
-      saved(),
+      submissionComplete,
+      dom('#status', 'text', 'Saved'),
       stored('address', { country: 'HK', lineOne: '測試路 1 號', postal: null },
         { kind: 'reference', version: 'casebook-address-us-hk-1' }),
       { op: 'reload' },
