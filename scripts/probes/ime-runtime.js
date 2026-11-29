@@ -280,12 +280,18 @@ export async function runImeScenario(page, scenario) {
 
   async function waitForReady() {
     const deadline = Date.now() + timeoutMs;
+    const pollInterval = Math.min(30, Math.floor(timeoutMs / 4));
     let reason;
     do {
-      reason = await evaluate((handle) => handle.readiness(), undefined, Math.max(1, deadline - Date.now()));
+      const remaining = Math.max(1, deadline - Date.now());
+      if (reason && remaining < pollInterval) break;
+      reason = await evaluate((handle) => handle.readiness(), undefined, remaining);
       if (reason === null) return;
-      const remaining = deadline - Date.now();
-      if (remaining > 0) await delay(Math.min(30, remaining));
+      const untilDeadline = deadline - Date.now();
+      // Reserve a polling interval for the next read so a last-millisecond retry
+      // cannot replace a usable readiness reason with a 1ms timeout error.
+      if (untilDeadline <= pollInterval) break;
+      await delay(Math.min(pollInterval, untilDeadline - pollInterval));
     } while (Date.now() < deadline);
     throw new Error(reason);
   }
