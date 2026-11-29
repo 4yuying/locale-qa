@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { annotateIssuesOnPage, bounded, captureDefectCrop, screenshotOptions } from './evidence.js';
+import { annotateIssuesOnPage, bounded, captureDefectCrop, formatBrowserError, screenshotOptions } from './evidence.js';
 import { runGeometryProbe } from './probes/geometry.js';
 import { runFontForensicsProbe } from './probes/font-forensics.js';
 import { applyPseudoLocalization, runIntegrityProbe } from './probes/integrity.js';
@@ -19,7 +19,7 @@ export async function runLocaleJob(browser, job, {
   let stage = 'context';
 
   function recordError(probe, error) {
-    errors.push({ ...location, probe: 'locale', stage: probe, message: error.message });
+    errors.push({ ...location, probe: 'locale', stage: probe, message: formatBrowserError(error) });
     if (Object.hasOwn(coverage.probes, probe)) coverage.probes[probe] = 'execution_error';
   }
 
@@ -56,7 +56,7 @@ export async function runLocaleJob(browser, job, {
     } else {
       stage = 'readiness';
       if (options.readySelector) {
-        await page.locator(options.readySelector).waitFor({ state: 'visible', timeout: 10000 });
+        await page.locator(options.readySelector).first().waitFor({ state: 'visible', timeout: 10000 });
       } else {
         // Compatibility fallback for pages without a readiness signal.
         await page.waitForLoadState('networkidle', { timeout: 5000 }).catch((error) => {

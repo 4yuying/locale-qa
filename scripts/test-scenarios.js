@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { runQA } from './run-qa.js';
 import { loadScenarioConfig } from './scenarios/config.js';
+import { runScenarioJob } from './scenarios/runtime.js';
 import { startDemoServer } from './serve-demo.js';
 
 const run = promisify(execFile);
@@ -420,4 +421,118 @@ test('API status and JSON field assertions require separate steps before executi
   ] }] }), /cannot read an API status and a JSON field/);
   const steps = [{ ...step, read: 'status', expected: 200 }, { ...step, field: ['orderId'], expected: 'a1' }];
   assert.deepEqual((await loadScenarioConfig({ scenarios: [{ ...scenario, steps }] })).scenarios[0].steps, steps);
+});
+
+test('uncaught page errors during scenario steps prevent false passes and still run cleanup', async (t) => {
+  let cleaned = false;
+  const url = await serveFixture(t, (request, response) => {
+    if (request.method === 'DELETE' && request.url.startsWith('/cleanup/')) {
+      cleaned = true;
+      response.writeHead(204).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="en"><body>
+      <button id="go" onclick="document.getElementById('status').textContent = 'Saved'; throw new TypeError('Uncaught step crash');">Go</button>
+      <p id="status">Idle</p>
+    </body></html>`);
+  });
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'journey',
+    scenarioConfig: {
+      requiredCoverage: ['journey'],
+      scenarios: [{
+        id: 'uncaught-step-error',
+        module: 'journey',
+        steps: [
+          { op: 'click', selector: '#go' },
+          { op: 'assert', source: 'dom', selector: '#status', read: 'text', expected: 'Saved' }
+        ],
+        cleanup: [{ op: 'request', method: 'DELETE', path: '/cleanup/{runId}' }]
+      }]
+    }
+  });
+  const [result] = report.scenarios.results;
+  assert.equal(report.gate.exitCode, 2);
+  assert.equal(report.summary.passed, false);
+  assert.equal(result.outcome, 'execution_error');
+  assert.match(result.reason, /Uncaught step crash/);
+  assert.equal(result.pageErrors.length, 1);
+  assert.equal(result.pageErrors[0].step, 1);
+  assert.match(result.pageErrors[0].message, /Uncaught step crash/);
+  assert.equal(cleaned, true);
+  assert.equal(result.cleanup[0].outcome, 'passed');
+});
+
+test('request capture handles uppercase Content-Type headers and surfaces malformed JSON cleanly', async (t) => {
+  const url = await serveFixture(t, (request, response) => {
+    if (request.url === '/save-upper' || request.url === '/save-bad') {
+      response.writeHead(204).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="en"><body>
+      <button id="upper" onclick="fetch('/save-upper', {
+        method: 'POST', headers: { 'Content-Type': 'APPLICATION/JSON; charset=utf-8' },
+        body: JSON.stringify({ locale: 'zh-TW' })
+      })">Upper</button>
+      <button id="bad" onclick="fetch('/save-bad', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: '{not-valid-json'
+      })">Bad</button>
+    </body></html>`);
+  });
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'journey',
+    scenarioConfig: {
+      scenarios: [
+        {
+          id: 'uppercase-json',
+          module: 'journey',
+          steps: [
+            { op: 'click', selector: '#upper', capture: { method: 'POST', path: '/save-upper', name: 'saved' } },
+            { op: 'assert', source: 'request', name: 'saved', field: ['locale'], expected: 'zh-TW' }
+          ]
+        },
+        {
+          id: 'malformed-json',
+          module: 'journey',
+          steps: [
+            { op: 'click', selector: '#bad', capture: { method: 'POST', path: '/save-bad', name: 'broken' } },
+            { op: 'assert', source: 'request', name: 'broken', field: ['locale'], expected: 'zh-TW' }
+          ]
+        }
+      ]
+    }
+  });
+  assert.deepEqual(report.scenarios.results.map(({ outcome }) => outcome), ['passed', 'execution_error']);
+  assert.match(report.scenarios.results[1].reason, /could not be parsed as JSON/);
+});
+
+test('failing scenario preserves screenshot error detail in evidenceNote without masking the defect', async (t) => {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const url = await serveFixture(t, (_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end('<!doctype html><html lang="en"><body><p id="msg">Actual</p></body></html>');
+  });
+  const result = await runScenarioJob({
+    browser,
+    openContext: (instance, { vp }) => instance.newContext({ viewport: { width: vp.width, height: vp.height } }),
+    vp: { width: 800, height: 600, label: '800x600' },
+    baseURL: url,
+    scenario: {
+      id: 'shot-error',
+      module: 'journey',
+      evidence: 'page',
+      steps: [{ op: 'assert', source: 'dom', selector: '#msg', read: 'text', expected: 'Expected' }]
+    },
+    captureEvidence: async () => {
+      throw new Error('Disk full while writing PNG');
+    }
+  });
+  assert.equal(result.outcome, 'failed');
+  assert.equal(result.steps[0].outcome, 'failed');
+  assert.equal(result.steps[0].evidenceNote, 'Screenshot capture was unavailable: Disk full while writing PNG');
 });

@@ -16,7 +16,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { captureDefectCrop, screenshotOptions, bounded } from './evidence.js';
 import { runLocaleJob, summarizeLocaleRuns } from './locale.js';
-import { decideGate, writeJsonReport } from './output.js';
+import { decideGate, formatTextReport, writeJsonReport } from './output.js';
 import { pathToFileURL } from 'node:url';
 import {
   imeRuntimeIssue, loadImeConfig, runImeBrowserJob, runImeSources, summarizeIme
@@ -122,7 +122,7 @@ Options:
                              Default: all with a config, otherwise locale
   --ime-config <FILE>        JSON file for IME Doctor source files, scenarios and required coverage
   --scenario-config <FILE>   JSON file for data, unicode, journey and a11y scenarios
-  --require-coverage <SET>   New doctor modules that must complete every configured scenario
+  --require-coverage <SET>   Scenario doctor modules (data,unicode,journey,a11y) that must complete
   --casebook <VARIANT>        Run fixed or broken fixtures on an isolated loopback server
   --case <ID>                Run one casebook case by stable ID
   --locale <LOCALE>          Single expected locale code (e.g. zh-TW, ja, de, ar)
@@ -131,7 +131,7 @@ Options:
   --locale-param <NAME>      Query param, cookie, or localStorage key (default: lang)
   --viewports <WxH,...>      Comma-separated viewports (default: 1280x800,390x844)
   --pseudo-loc, --pseudo     Inject +35% pseudo-localization text expansion
-  --ready-selector <CSS>     Wait up to 10 s for a visible marker before page probes
+  --ready-selector <CSS>     Wait up to 10 s for the first visible match before page probes
   --wait-ms <MS>             Extra page settle delay before waiting for fonts (0-30000, default: 150)
   --concurrency <N>          Parallel browser contexts for matrix runs (1-8, default: 2)
   --ignore-selector <CSS>    CSS selector to exclude from geometry checks
@@ -233,7 +233,18 @@ export async function runQA(options) {
     const { loadCasebook } = await import('./casebook/index.js');
     const { startDemoServer } = await import('./serve-demo.js');
     const scenarioConfig = await loadCasebook(options.casebook, options.caseFilter);
-    const checks = options.checks ?? [...new Set(scenarioConfig.scenarios.map(({ module }) => module))].join(',');
+    const casebookModules = [...new Set(scenarioConfig.scenarios.map(({ module }) => module))];
+    if (options.checks != null) {
+      const requested = String(options.checks).split(',').map((item) => item.trim());
+      const allRequested = requested.length === 1 && requested[0] === 'all';
+      if (!allRequested && !requested.every((check) => CHECK_MODULES.includes(check))) {
+        throw new Error('Invalid --checks. Use locale,ime,data,unicode,journey,a11y or all.');
+      }
+      if (!allRequested && !requested.some((check) => casebookModules.includes(check))) {
+        throw new Error(`--casebook provides ${casebookModules.join(', ')} scenarios. Include one of those checks (or "all"), or omit --checks.`);
+      }
+    }
+    const checks = options.checks ?? casebookModules.join(',');
     const { server, url } = await startDemoServer(0);
     try {
       return await runQA({ ...options, checks, casebook: null, caseFilter: null, scenarioConfig, url: `${url}/fixed.html`,
@@ -274,7 +285,7 @@ export async function runQA(options) {
   const needsBrowser = localeEnabled || Boolean(imeConfig?.scenarios.length) ||
     doctorScenarios.some((scenario) => !scenario.skipReason && !scenario.manualReason);
   if (needsBrowser && !options.url) {
-    throw new Error('--url is required for browser checks.');
+    throw new Error('--url is required for browser checks. Pass --url <URL> (e.g. http://127.0.0.1:4173/broken.html after "npm run serve:demo"), try --casebook fixed, or run --help.');
   }
   const viewports = parseViewports(options.viewports ?? '1280x800,390x844');
   const localeMode = options.localeMode || (options.locales ? 'query' : 'none');
@@ -308,9 +319,21 @@ export async function runQA(options) {
     throw new Error('Scenario doctors require an HTTP(S) test URL.');
   }
 
+  if (options.locale && options.locales && !pseudoLoc) {
+    throw new Error('Use either --locale or --locales, not both (unless combining --pseudo-loc with a --locales IME matrix).');
+  }
   const selectedLocales = parseLocales(options);
   const localeList = pseudoLoc ? [options.locale || null] : selectedLocales;
-  if (localeMode === 'path' && ((localeEnabled && !localeList[0]) || (imeConfig?.scenarios.length && !selectedLocales[0]))) {
+  const imeTemplateScenario = imeConfig?.scenarios.find((scenario) => scenario.route?.includes('{locale}'));
+  if (imeTemplateScenario && !selectedLocales[0]) {
+    throw new Error(`IME scenario "${imeTemplateScenario.id}" route contains "{locale}" and requires --locale or --locales.`);
+  }
+  const activeDoctorNeedsPathLocale = doctorScenarios.some((scenario) =>
+    !scenario.skipReason && !scenario.manualReason && !(scenario.environment?.uiLanguage ?? options.locale ?? selectedLocales[0])
+  );
+  if (localeMode === 'path' && (
+    (localeEnabled && !localeList[0]) || (imeConfig?.scenarios.length && !selectedLocales[0]) || activeDoctorNeedsPathLocale
+  )) {
     throw new Error('Path locale mode requires --locale or --locales. Use --locale for a pseudo-localized page.');
   }
   const runId = randomUUID();
@@ -382,7 +405,7 @@ export async function runQA(options) {
     if (needsBrowser) {
       try {
         const { chromium } = await import('playwright');
-        browser = await chromium.launch();
+        browser = await bounded(chromium.launch(), 'Browser launch', 30000);
       } catch (error) {
         const hint = error.code === 'ERR_MODULE_NOT_FOUND'
           ? 'Install the locked dependencies with npm ci, then run npx playwright install chromium.'
@@ -409,7 +432,7 @@ export async function runQA(options) {
     doctorResults = await runJobs(doctorJobs, concurrency, ({ scenario, vp }, waitForEvidence) => runScenarioJob({
       browser, browserError, openContext, scenario, vp, adapter: scenarioConfig.adapter,
       baseURL: localeMode === 'path'
-        ? buildTargetUrl(options.url, scenario.environment?.uiLanguage ?? options.locale, localeMode, localeParam)
+        ? buildTargetUrl(options.url, scenario.environment?.uiLanguage ?? options.locale ?? selectedLocales[0], localeMode, localeParam)
         : options.url,
       captureEvidence: async (page, locator, row) => {
         const imageOptions = screenshotOptions(page, 3000);
@@ -438,8 +461,10 @@ export async function runQA(options) {
       }
     }), Boolean(options.cropDir && maxCrops));
   } finally {
-    try { await browser?.close(); } catch (error) {
-      executionErrors.push({ probe: 'browser', stage: 'cleanup', message: error.message });
+    if (browser) {
+      try { await bounded(browser.close(), 'Browser close', 10000); } catch (error) {
+        executionErrors.push({ probe: 'browser', stage: 'cleanup', message: error.message });
+      }
     }
   }
 
@@ -456,8 +481,9 @@ export async function runQA(options) {
     const runtimeIssues = syntheticResults.map((result, index) => imeRuntimeIssue(result, scenarioJobs[index].scenario));
     allIssues.push(...[...staticAudit.issues, ...runtimeIssues].filter((issue) => issue && !ignoredCodes.has(issue.code)));
   }
-  const scenarioReport = doctors.length || requiredCoverage.length
-    ? summarizeScenarios(doctors, requiredCoverage, doctorJobs, doctorResults)
+  const scenarioModules = DOCTOR_MODULES.filter((module) => doctors.includes(module) || requiredCoverage.includes(module));
+  const scenarioReport = scenarioModules.length
+    ? summarizeScenarios(scenarioModules, requiredCoverage, doctorJobs, doctorResults)
     : null;
   allIssues.push(...scenarioIssues(doctorResults, doctorJobs).filter((issue) => !ignoredCodes.has(issue.code)));
 
@@ -538,69 +564,7 @@ if (isMainModule()) {
     if (args.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
-      console.log(`\n[locale-layout-qa] ${report.url || 'local source'}`);
-      console.log(`Gate: ${report.gate.status} (exit ${report.gate.exitCode})${report.gate.reason ? ` — ${report.gate.reason}` : ''}`);
-      const runLabel = report.ime || report.scenarios ? 'Locale QA run(s)' : 'run(s)';
-      console.log(
-        `Summary: ${report.summary.criticalCount} critical, ${report.summary.warningCount} warning(s) across ${report.summary.runsCompleted} ${runLabel}` +
-        (report.summary.cropsSaved ? ` (${report.summary.cropsSaved} crop(s) saved)` : '')
-      );
-      if (report.localeCoverage) {
-        const { status, completedRuns, plannedRuns, runs } = report.localeCoverage;
-        console.log(`Page coverage: ${status} (${completedRuns}/${plannedRuns} completed)`);
-        for (const run of runs) {
-          const skipped = Object.entries(run.probes).filter(([, value]) => value === 'skipped').map(([probe]) => probe);
-          if (skipped.length) console.log(`  ${run.locale} @ ${run.viewport}: skipped ${skipped.join(', ')}`);
-          for (const warning of run.evidenceWarnings ?? []) console.log(`  Evidence warning: ${warning}`);
-        }
-      }
-      for (const issue of report.issues) {
-        const location = issue.file ? `${issue.file}:${issue.line}:${issue.column}` : `${issue.locale} @ ${issue.viewport}`;
-        console.log(`  - [${issue.id}][${issue.severity.toUpperCase()}] (${location}) ${issue.code}: ${issue.message}`);
-        if (issue.scenarioId && issue.step != null) console.log(`      Scenario ${issue.scenarioId}, step ${issue.step}${issue.selector ? ` (${issue.selector})` : ''}`);
-        if (issue.recommendation) console.log(`      Next: ${issue.recommendation}`);
-      }
-      if (report.ime) {
-        console.log(`IME Doctor: ${report.ime.status}`);
-        for (const [mode, coverage] of Object.entries(report.ime.coverage)) {
-          const counts = Object.entries(coverage.outcomes).filter(([, count]) => count > 0)
-            .map(([outcome, count]) => `${count} ${outcome}`).join(', ');
-          console.log(`  ${mode}: ${coverage.status}${counts ? ` (${counts})` : ''}${coverage.detail ? ` — ${coverage.detail}` : ''}`);
-        }
-        if (report.ime.missingRequiredCoverage.length) {
-          console.log(`  Missing required coverage: ${report.ime.missingRequiredCoverage.join(', ')}`);
-        }
-        for (const result of report.ime.results) {
-          const detail = result.diagnostic || result.reason || result.detail;
-          const environment = result.mode === 'synthetic'
-            ? ` (${result.environment.locale} @ ${result.environment.viewport})`
-            : '';
-          console.log(`  - [${result.mode}][${result.outcome}] ${result.id}${environment}${detail ? `: ${detail}` : ''}`);
-          for (const { iteration, phase, mismatches } of result.mode === 'synthetic' ? result.actual || [] : []) {
-            for (const { property, expected, observed } of mismatches) {
-              console.log(`      Run ${iteration}, ${phase}, ${property}: expected ${JSON.stringify(expected)}, observed ${JSON.stringify(observed)}`);
-            }
-          }
-        }
-      }
-      if (report.scenarios) {
-        console.log('Scenario doctors');
-        for (const [module, coverage] of Object.entries(report.scenarios.coverage)) {
-          console.log(`  ${module}: ${coverage.status} (${coverage.completed}/${coverage.planned} completed)`);
-        }
-        if (report.scenarios.missingRequiredCoverage.length) {
-          console.log(`  Missing required coverage: ${report.scenarios.missingRequiredCoverage.join(', ')}`);
-        }
-        for (const result of report.scenarios.results) {
-          console.log(`  - [${result.module}][${result.outcome}] ${result.id} @ ${result.environment.viewport}${result.reason ? `: ${result.reason}` : ''}`);
-        }
-      }
-      for (const error of report.executionErrors || []) {
-        console.log(`  - [execution-error] ${error.probe}: ${error.message}`);
-      }
-      if (saved) {
-        console.log(`Full JSON report written to: ${args.out}`);
-      }
+      console.log(formatTextReport(report, saved ? args.out : null));
     }
 
     process.exitCode = report.gate.exitCode;

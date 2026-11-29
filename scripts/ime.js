@@ -1,4 +1,4 @@
-import { screenshotOptions } from './evidence.js';
+import { formatBrowserError, screenshotOptions } from './evidence.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -147,6 +147,9 @@ export function resolveImeUrl(target, scenario, { activeLocale, localeMode, loca
     throw new Error('Synthetic IME scenarios require an HTTP(S) development or test URL.');
   }
   if (!scenario.route) return target;
+  if (scenario.route.includes('{locale}') && !activeLocale) {
+    throw new Error(`IME scenario "${scenario.id}" route contains "{locale}" and requires --locale or --locales.`);
+  }
   const route = scenario.route.replaceAll('{locale}', encodeURIComponent(activeLocale || ''));
   const resolved = new URL(route, base);
   if (resolved.origin !== base.origin) throw new Error('IME scenario route must stay on the --url origin.');
@@ -232,7 +235,7 @@ export async function runImeBrowserJob({ browser, browserError, openContext, job
       await context.close();
     }
   } catch (error) {
-    return { ...base, outcome: 'execution-error', diagnostic: error.message };
+    return { ...base, outcome: 'execution-error', diagnostic: formatBrowserError(error) };
   }
 }
 

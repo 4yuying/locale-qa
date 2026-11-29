@@ -9,6 +9,17 @@ export function screenshotOptions(page, timeout = 30000) {
   };
 }
 
+export function formatBrowserError(error) {
+  const firstLine = String(error?.message ?? error).split('\n')[0].trim();
+  if (/ERR_CONNECTION_REFUSED/i.test(firstLine)) {
+    return `${firstLine} Check that the target server is running (for the built-in demo, run "npm run serve:demo" in another terminal).`;
+  }
+  if (/ERR_NAME_NOT_RESOLVED/i.test(firstLine)) {
+    return `${firstLine} Check that the target hostname is reachable from this machine.`;
+  }
+  return firstLine;
+}
+
 export async function bounded(operation, label, timeout = 30000) {
   const timer = new AbortController();
   try {

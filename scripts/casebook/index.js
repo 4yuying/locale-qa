@@ -7,7 +7,10 @@ export async function loadCasebook(variant, caseId) {
   ]);
   const catalog = catalogs.flatMap(({ cases }, index) => cases.map((item) => ({ ...item, module: DOCTOR_MODULES[index] })));
   const chosen = caseId ? catalog.filter((entry) => entry.id === caseId) : catalog;
-  if (!chosen.length) throw new Error(`Unknown casebook case "${caseId}".`);
+  if (!chosen.length) {
+    const available = catalog.map(({ id }) => id).join(', ');
+    throw new Error(`Unknown casebook case "${caseId}". Available cases (${catalog.length}): ${available}`);
+  }
   const expandVariant = (value) => {
     if (typeof value === 'string') return value.replaceAll('{variant}', variant);
     if (Array.isArray(value)) return value.map(expandVariant);
