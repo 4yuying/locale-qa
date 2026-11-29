@@ -196,7 +196,7 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
           const sig = glyphSig(ch, fontStr);
           if (notdefSig.nonZero > 0) {
             if (sig.hash === notdefSig.hash && sig.nonZero === notdefSig.nonZero) return ch;
-          } else if (sig.nonZero === 0 && (/\p{L}|\p{N}|\p{Co}/u.test(ch) || cp >= 0xE000)) {
+          } else if (sig.nonZero === 0 && (/[\p{L}\p{N}\p{Co}\p{Cn}]/u.test(ch) || cp >= 0xE000)) {
             return ch;
           }
         }

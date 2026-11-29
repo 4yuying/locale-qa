@@ -109,7 +109,8 @@ const customServer = http.createServer((req, res) => {
   <p id="printf-msg">Welcome back, %s! You have %d items.</p>
   <p id="icu-msg">Cart: {items, plural, one {# item} other {# items}}</p>
   <p id="mojibake-msg">Broken encoding: \uFFFD\uFFFD</p>
-  <p id="tofu-msg">Missing glyph: \uE888</p>
+  <!-- U+0378 is unassigned. Private-use characters may have legitimate system glyphs. -->
+  <p id="tofu-msg">Missing glyph: \u0378</p>
   <div id="shadow-host"></div>
   <script>
     const host = document.getElementById('shadow-host');
@@ -265,7 +266,8 @@ try {
   assert.ok(advReport.issues.some((i) => i.code === 'UNRESOLVED_PLACEHOLDER' && i.selector === '#printf-msg'), 'Must catch printf %s/%d placeholder');
   assert.ok(advReport.issues.some((i) => i.code === 'UNRESOLVED_PLACEHOLDER' && i.selector === '#icu-msg'), 'Must catch leaked ICU MessageFormat plural string');
   assert.ok(advReport.issues.some((i) => i.code === 'ENCODING_CORRUPTION' && i.selector === '#mojibake-msg'), 'Must catch U+FFFD mojibake encoding corruption');
-  assert.ok(advReport.issues.some((i) => i.code === 'MISSING_GLYPH_FALLBACK' && i.selector === '#tofu-msg'), 'Must catch cross-platform missing-glyph tofu via Canvas');
+  assert.ok(advReport.issues.some((i) => i.code === 'MISSING_GLYPH_FALLBACK' && i.selector === '#tofu-msg'), 'Must detect the missing glyph for unassigned U+0378');
+  assert.ok(!advReport.issues.some((i) => i.code === 'MISSING_GLYPH_FALLBACK' && i.selector === '#quote'), 'Supported CJK text must not be flagged as a missing glyph');
   assert.ok(advReport.issues.some((i) => i.code === 'TEXT_TRUNCATED' && i.selector === '#shadow-btn'), 'Must catch truncated button inside open Shadow DOM');
   assert.ok(advReport.issues.some((i) => i.code === 'LEAKED_I18N_KEY' && i.selector === '#shadow-key'), 'Must catch leaked i18n key inside open Shadow DOM');
 
