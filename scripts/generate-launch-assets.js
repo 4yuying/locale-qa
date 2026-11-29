@@ -159,12 +159,12 @@ const SLIDES = [
     </style></head><body>
       <div class="slide">
         <div class="top-row">
-          <span class="pill"><span class="dot"></span>locale-layout-qa</span>
+          <span class="pill"><span class="dot"></span>Locale QA</span>
           <span class="kicker">Playwright + CDP + Agent Skill</span>
         </div>
         <div class="header-block">
           <h1>Your i18n JSON checks pass. <span class="red">Your UI still breaks.</span></h1>
-          <p>Deterministic Playwright + Chrome DevTools Protocol probes catch overflow, collisions, CJK serif fallback &amp; RTL bugs — and auto-fix to 0 defects.</p>
+          <p>Playwright and Chrome DevTools Protocol probes report overflow, collisions, CJK font fallback, and RTL defects.</p>
         </div>
         <div class="grid-2">
           <div class="panel panel-red">
@@ -229,7 +229,7 @@ const SLIDES = [
     </style></head><body>
       <div class="slide">
         <div class="top-row">
-          <span class="pill"><span class="dot"></span>locale-layout-qa</span>
+          <span class="pill"><span class="dot"></span>Locale QA</span>
           <span class="kicker">Token-Efficient Defect Bundles</span>
         </div>
         <div class="header-block">
@@ -250,12 +250,12 @@ const SLIDES = [
               <div><span class="red">✕</span> Non-deterministic pass/fail in CI pipelines</div>
             </div>
             <div class="stat-box stat-red">
-              <div class="stat-num red">~15,000+ tokens / pass</div>
+              <div class="stat-num red">Full-page images</div>
               <div style="font-size:13px;color:#94a3b8">Repeats on every retry loop across all locales</div>
             </div>
           </div>
           <div class="panel panel-blue">
-            <h2 style="font-size:20px" class="green">locale-layout-qa Telemetry + Crops</h2>
+            <h2 style="font-size:20px" class="green">Locale QA Reports and Crops</h2>
             <p style="font-size:14px;color:#94a3b8">Structured JSON with CSS selectors, pixelBudget &amp; on-demand crops</p>
             <pre>{
   "code": "TEXT_TRUNCATED",
@@ -275,8 +275,8 @@ const SLIDES = [
               </div>
             </div>
             <div class="stat-box stat-green">
-              <div class="stat-num green">~85% fewer vision tokens</div>
-              <div style="font-size:13px;color:#94a3b8">100% deterministic JSON gate · Exit code 0 / 1 / 2</div>
+              <div class="stat-num green">Cropped element evidence</div>
+              <div style="font-size:13px;color:#94a3b8">JSON report · Exit code 0 / 1 / 2</div>
             </div>
           </div>
         </div>
@@ -297,7 +297,7 @@ const SLIDES = [
     </style></head><body>
       <div class="slide">
         <div class="top-row">
-          <span class="pill"><span class="dot"></span>locale-layout-qa</span>
+          <span class="pill"><span class="dot"></span>Locale QA</span>
           <span class="kicker">CDP Font Forensics · CJK Specialist</span>
         </div>
         <div class="header-block">
@@ -355,25 +355,25 @@ const SLIDES = [
     </style></head><body>
       <div class="slide">
         <div class="top-row">
-          <span class="pill"><span class="dot"></span>locale-layout-qa</span>
-          <span class="kicker">Standard Agent Skill + GitHub Actions CI</span>
+          <span class="pill"><span class="dot"></span>Locale QA</span>
+          <span class="kicker">Agent guide and GitHub Actions CI</span>
         </div>
         <div class="header-block">
-          <h1>Drop into any Coding Agent. <span class="green">Gate every PR in CI.</span></h1>
-          <p>Framework-agnostic across React, Vue, Next.js, Svelte, Electron &amp; Tauri — plus Open Agent Skill <span class="mono">SKILL.md</span>.</p>
+          <h1>Use Locale QA with <span class="green">a coding agent or CI.</span></h1>
+          <p>Run the browser checks from the CLI. See <span class="mono">SKILL.md</span> for the agent workflow.</p>
         </div>
         <div class="grid-2">
           <div class="panel">
-            <h2 style="font-size:19px">10-Second Local Quickstart</h2>
+            <h2 style="font-size:19px">Local quick start</h2>
             <pre># Clone &amp; install Chromium once
-$ git clone https://github.com/clark970417-eng/locale-layout-qa
-$ cd locale-layout-qa &amp;&amp; npm install
+$ git clone https://github.com/4yuying/locale-qa
+$ cd locale-qa &amp;&amp; npm ci
 $ npx playwright install chromium
 
 # Run the built-in broken vs fixed demo test
 $ npm run test:demo
 <span class="green">✓ PASS: broken.html (14 critical) → fixed.html (0 critical)</span></pre>
-            <div class="kicker" style="margin-top:8px">Works out of the box with</div>
+            <div class="kicker" style="margin-top:8px">CLI workflow</div>
             <div class="agent-pills">
               <span class="agent-pill">Claude Code</span>
               <span class="agent-pill">OpenAI Codex</span>
@@ -385,9 +385,9 @@ $ npm run test:demo
           <div class="panel">
             <h2 style="font-size:19px">GitHub Actions CI Quality Gate</h2>
             <div class="ci-box">
-              <div class="ci-row"><span class="green">✓ Install Chromium</span><span style="color:#94a3b8">18s</span></div>
-              <div class="ci-row"><span class="green">✓ Geometry, CDP Font &amp; RTL Probes</span><span style="color:#94a3b8">6s</span></div>
-              <div class="ci-row"><span class="green">✓ Pseudo-L10n (+35% expansion)</span><span style="color:#94a3b8">3s</span></div>
+              <div class="ci-row"><span class="green">✓ Install Chromium</span><span style="color:#94a3b8">Setup</span></div>
+              <div class="ci-row"><span class="green">✓ Geometry, CDP Font &amp; RTL Probes</span><span style="color:#94a3b8">Page checks</span></div>
+              <div class="ci-row"><span class="green">✓ Pseudo-L10n (+35% expansion)</span><span style="color:#94a3b8">Text expansion</span></div>
               <div class="ci-row"><span class="green">✓ Gate Passed (0 critical defects)</span><span class="green">EXIT 0</span></div>
             </div>
             <h3 style="font-size:16px;margin-top:6px">Strict Agent Repair Priority</h3>
@@ -422,16 +422,16 @@ $ npm run test:demo
       <div class="gh-wrap">
         <div class="left">
           <div style="display:flex;align-items:center;gap:12px">
-            <span class="pill"><span class="dot"></span>clark970417-eng / locale-layout-qa</span>
+            <span class="pill"><span class="dot"></span>4yuying / locale-qa</span>
             <span class="kicker">MIT</span>
           </div>
-          <h1>locale-layout-qa</h1>
-          <p>Deterministic Playwright + CDP probes that catch multilingual overflow, element collisions, CJK serif fallback &amp; RTL bugs — and auto-fix to <span class="green" style="font-weight:700">0 defects</span>.</p>
+          <h1>Locale QA</h1>
+          <p>Multilingual web testing for developers and coding agents.</p>
           <div class="tags">
             <span class="tag">AABB Collision</span>
             <span class="tag">CDP Font Forensics</span>
             <span class="tag">RTL &amp; Pseudo-L10n</span>
-            <span class="tag">~85% Fewer Tokens</span>
+            <span class="tag">Element Crops</span>
           </div>
         </div>
         <div class="right">

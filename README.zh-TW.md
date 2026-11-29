@@ -1,91 +1,74 @@
-# locale-layout-qa
+# Locale QA
 
-> 結合 **Playwright** 與 **Chrome DevTools Protocol (CDP)** 的多語系 UI 排版 QA 與閉環自動修復 Agent Skill。
+**為開發者與程式開發代理打造的多語網站測試工具。**
+
+測試應用程式在不同語言下的實際表現。Locale QA 使用 Playwright 和 Chromium 檢查文字顯示，並依你設定的情境驗證輸入、資料保存、使用者流程與無障礙行為。報告可以留給團隊重現問題、驗證修正，或接入 CI。
 
 [English README](./README.md)
 
-## 為什麼需要 `locale-layout-qa`？
+## 能抓到哪些問題
 
-多語系介面經常出現肉眼容易忽略的版面與在地化缺陷：德文按鈕或長單字撐爆容器、繁體中文或日文意外退回細明體／明朝體（`PMingLiU`、`MS Mincho`、`Hiragino Mincho ProN`）、原始 i18n key 外洩到畫面或輸入框 `placeholder`，或是阿拉伯文區塊缺少 `dir="rtl"`。
+- 中文或日文輸入法還在組字時，按 Enter 選字卻提前送出訊息。 [IME 示範報告](./references/ime-example-report.json)
+- 輸入法以外的欄位也可能改寫資料，例如金額切換語系後變值，或姓名儲存後遺失部分 Unicode 字元。
+- 結帳切換國家後，還要填寫的地址欄位被隱藏。
+- 畫面切換語言後，草稿消失，或控制項的無障礙名稱仍停在切換前的語言。 [問題案例庫](./references/locale-bug-casebook.md)
 
-`locale-layout-qa` 將這些問題轉化為**確定性 JSON 報告（含 `pixelBudget` 與修復建議）**，並支援僅對失敗節點輸出 **24px 裁切圖**（相較整頁截圖約省 ~85% vision token），讓 CI 流程與 Coding Agent 能閉環修復直到 `criticalCount === 0`。
+## 快速開始
 
-## 三大核心探針（Probes）
-
-1. **幾何與碰撞探針（`scripts/probes/geometry.js`）**
-   - 偵測水平 / 垂直文字溢出（含未裁切之長德文單字爆版）與 `ellipsis` 截斷
-   - 偵測子元素超出父容器邊界與整頁水平捲軸溢出
-   - 偵測跨父層葉節點 AABB 邊界框重疊碰撞（自動排除刻意可捲動容器與 `fixed`/`sticky` 元件）
-2. **CDP 字體鑑識（`scripts/probes/font-forensics.js`）**
-   - 透過 CDP `CSS.getPlatformFontsForNode` 檢查瀏覽器實際渲染的系統字體
-   - 跨平台抓出 sans-serif 介面意外退回 CJK 明體/宋體（`PMingLiU`、`SimSun`、`MS Mincho`、`Hiragino Mincho ProN`、`Noto Serif CJK` 等），同時尊重刻意宣告 `serif` 的排版區塊
-   - 嚴格區分繁簡體 `<html lang>`（`zh-TW`/`zh-Hant` vs `zh-CN`/`zh-Hans`）
-3. **在地化完整性、RTL 與偽本地化（`scripts/probes/integrity.js`）**
-   - 偵測畫面文字、`<input placeholder>` 與 `aria-label` 外洩的原始 i18n key（自動過濾網域、版本號與常見技術常數）
-   - 偵測未替換的模板變數（`{userName}`、`{{count}}`、`${var}`、`%s`、`%d`），且不會誤報 `20% off`
-   - 檢查 RTL 語系是否正確設定 `dir="rtl"`
-   - 內建 `--pseudo-loc`（+35% 文字與表單 placeholder 膨脹）壓測模式
-
-## 安裝與使用
+從專案根目錄安裝依賴並啟動內建示範頁。
 
 ```bash
-npm install
+npm ci
 npx playwright install chromium
-
-# 多語系矩陣並發檢測 + 24px 失敗元件裁切圖
-./scripts/run-qa.js \
-  --url "http://localhost:5173" \
-  --locales "en,ja,zh-Hant,de,ar" \
-  --locale-mode query \
-  --concurrency 4 \
-  --crop-dir "./qa-crops" \
-  --out "./qa-report.json"
-
-# 單回合純 JSON 輸出（方便 Coding Agent 或 jq 直接串接）
-./scripts/run-qa.js \
-  --url "http://localhost:4173/fixed.html" \
-  --pseudo-loc \
-  --json
-
-# 執行完整端到端與邊界回歸測試
-npm test
+npm run serve:demo
 ```
 
-詳細的閉環修復規範請見 [SKILL.md](./SKILL.md)，CJK 字體堆疊與 RTL 邏輯屬性指南請見 [references/cjk-and-rtl-playbook.md](./references/cjk-and-rtl-playbook.md)。
-
-## IME Doctor 輸入法檢測
-
-IME Doctor 會掃描指定的 JavaScript 或 TypeScript 原始碼，找出可能干擾中文、日文及韓文組字的處理程式。Chromium 測試會依情境設定檢查送出次數、對話框可見性、文字及焦點。若要驗證作業系統的輸入法，請在 [本機示範頁](http://127.0.0.1:4173/ime.html) 手動操作並記錄結果。
-
-先執行 `npm run serve:demo`，再開啟另一個終端機執行下列指令。
+保留示範伺服器，在另一個終端機執行。
 
 ```bash
-# 只執行 IME Doctor
-npm run qa -- --checks ime --url http://127.0.0.1:4173/ime.html \
-  --viewports 1280x800 --ime-config demo/ime-scenarios.json --out qa-report-ime.json
-
-# 同時執行版面、字型、翻譯完整性與 IME 檢測
-npm run qa -- --checks all --url http://127.0.0.1:4173/fixed.html --locale zh-TW \
-  --viewports 1280x800 --ime-config demo/ime-scenarios.json --out qa-report-combined.json
+npm run qa -- --url http://127.0.0.1:4173/broken.html \
+  --viewports 1280x800 --out qa-report.json
 ```
 
-範例設定包含刻意有問題的聊天輸入框。兩個指令都會產生報告並回傳結束碼 1。報告的 `ime.coverage` 會分別列出靜態、合成和原生測試的涵蓋情況。詳細設定及手動流程請見 [IME Doctor 指南](./references/ime-doctor.md)。
+示範頁刻意包含版面及在地化問題，預期結束碼為 `1`。終端機會列出 findings，專案根目錄會產生 `qa-report.json`。開始測自己的網站時，把 `--url` 換成開發或測試頁面。若要驗證送出、儲存或切換語言後的結果，請另外加上情境設定。
 
-## 多語資料、表單、流程與無障礙
+## 檢查範圍
 
-- **Locale Data Doctor** 比較十進位金額、比例、單位與日期時間在儲存及讀回後的語意。
-- **Unicode & Form Doctor** 檢查文字往返、正規化、截短、搜尋紀錄與國際表單。
-- **Locale Journey Doctor** 驗證切換語言或地址國家後，草稿、購物車、必填欄位及流程結果。
-- **Multilingual A11y Doctor** 讀取 Chromium 計算後的名稱、描述、角色與狀態，並比對焦點及語言。
+| 類別 | 可驗證的問題 |
+| --- | --- |
+| 版面與字型 | 文字溢出或被截斷、元素重疊、意外的中日韓字型回退 |
+| 翻譯完整性 | 畫面露出翻譯鍵、未替換的插值、頁面語言標記或 RTL 方向不符 |
+| 輸入法 | 組字期間提前送出或取消、草稿遭到截斷、焦點異常 |
+| 數字與日期 | 顯示、送出或讀回時改變數值精度、幣別、日期或時區 |
+| Unicode 與表單 | 正規化與截斷破壞文字、搜尋或去重不符預期、國際表單欄位規則錯誤 |
+| 使用者流程 | 切換語言後遺失草稿或購物車、切換國家後隱藏必填欄位 |
+| 無障礙 | Chromium 計算出的名稱、描述或狀態不符預期，或切換語言後焦點位置錯誤 |
+
+**頁面檢查**載入指定網址後檢查版面、字型及翻譯完整性。**情境檢查**依設定執行輸入、表單送出、重新載入或切換語言等步驟。請在測試環境提供目標欄位、操作、完成條件和預期值。若要驗證資料保存，也要指定 API 或其他讀回方式。輸入法檢查使用 `--ime-config`，也能針對設定的原始碼做靜態分析。 [情境設定指南](./references/scenario-doctors.md) · [IME Doctor 指南](./references/ime-doctor.md)
+
+## 報告、代理與 CI
+
+報告依檢查類型提供規則、情境與失敗步驟、元素、執行環境，以及可用的預期值和觀察值。情境證據會標示來源，例如 DOM、送出內容、API 讀回或 Chromium 無障礙樹。需要看畫面時，可用 `--crop-dir` 儲存適用的失敗元素裁切圖。
+
+請程式開發代理讀取 [SKILL.md](./SKILL.md)，依目標選擇檢查與情境，再執行 CLI。修正後重跑同一個案例並比較證據。CI 可用 `--fail-on` 設定嚴重程度門檻，用 `--require-coverage` 要求指定情境模組確實執行。結束碼 `0` 表示未觸發失敗條件，`1` 表示達到問題門檻或缺少必要涵蓋範圍，`2` 表示設定或執行錯誤。
+
+## 測試涵蓋範圍
+
+瀏覽器測試使用 Chromium。情境報告會區分通過、未設定、不支援與執行錯誤。送出內容能證明應用程式傳了什麼，資料是否保存則要看讀回結果。合成輸入法事件與 Chromium 無障礙樹可以重現網頁端行為。作業系統的原生輸入法、螢幕閱讀器與其他瀏覽器仍需要另外驗證。
+
+Locale QA 可和既有 Playwright 測試、翻譯框架及無障礙檢測工具一起使用，把多語版面、欄位資料與跨語系流程的判定集中到同一份報告。
+
+## 問題案例庫
+
+以下兩個指令以相同檢查比較金額編輯問題的故障版及修復版。案例庫會自動啟動本機示範伺服器。
 
 ```bash
-npm run qa -- --casebook fixed --require-coverage data,unicode,journey,a11y
-npm run qa -- --casebook broken --out qa-report-casebook.json
-npm run test:scenarios
+npm run qa -- --casebook broken --case localized-money --out qa-report-broken.json
+npm run qa -- --casebook fixed --case localized-money --out qa-report-fixed.json
 ```
 
-案例庫內建 22 組故障／修復配對與本機 API。故障版應回傳結束碼 1。使用 `--scenario-config` 接入自己的測試環境，並用 `--checks data,unicode,journey,a11y` 選擇模組。詳細欄位、證據及 CI 用法請見 [情境指南](./references/scenario-doctors.md) 與 [案例目錄](./references/locale-bug-casebook.md)。
+故障版預期以 `1` 結束，修復版預期為 `0`。案例目錄標明哪些案例參考公開 issue、哪些依標準或本專案自製。受公開 issue 啟發的案例以本機示範程式重現同類問題。 [案例目錄與來源](./references/locale-bug-casebook.md)
 
-## 授權
+## 參與與授權
 
-MIT
+可用 `npm test` 跑專案測試，或用 `npm run qa -- --help` 查看 CLI 參數。回報問題時請附可重現的指令、使用的語言或情境，以及必要的報告欄位。專案採 [MIT 授權](./LICENSE)。

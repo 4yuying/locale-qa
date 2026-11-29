@@ -3,9 +3,9 @@ name: locale-layout-qa
 description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification. Scenario doctors cover locale data, Unicode and international forms, user journeys, and multilingual accessibility.
 ---
 
-# locale-layout-qa
+# Locale QA
 
-A deterministic verification gate and closed-loop repair workflow for multilingual web UIs. Instead of burning vision tokens on full-page screenshots, this skill runs real Chromium layout geometry checks, CDP font forensics, and i18n integrity probes — optionally saving 24px-padded crops only for failing nodes — then guides you to fix every critical defect until `criticalCount === 0`.
+Use Locale QA to reproduce multilingual web regressions, identify the affected element or scenario, and verify the same check after a fix. The runner combines Chromium page diagnostics, IME checks, and configured scenarios. JSON reports include the evidence source and optional element crops.
 
 ## When to Use
 

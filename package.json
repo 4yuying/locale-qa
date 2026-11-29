@@ -1,7 +1,7 @@
 {
   "name": "locale-layout-qa",
   "version": "1.0.0",
-  "description": "Multilingual layout, font, translation and IME QA with Playwright, CDP and an agent repair workflow.",
+  "description": "Multilingual web testing for developers and coding agents.",
   "type": "module",
   "bin": {
     "locale-layout-qa": "./scripts/run-qa.js"
@@ -32,5 +32,12 @@
     "@babel/parser": "7.29.14",
     "@babel/traverse": "7.29.14",
     "playwright": "^1.50.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/4yuying/locale-qa.git"
+  },
+  "bugs": {
+    "url": "https://github.com/4yuying/locale-qa/issues"
   }
 }
