@@ -1,0 +1,35 @@
+{
+  "name": "locale-layout-qa",
+  "version": "1.0.0",
+  "description": "Multilingual layout, font, translation and IME QA with Playwright, CDP and an agent repair workflow.",
+  "type": "module",
+  "bin": {
+    "locale-layout-qa": "./scripts/run-qa.js"
+  },
+  "scripts": {
+    "qa": "node scripts/run-qa.js",
+    "serve:demo": "node scripts/serve-demo.js",
+    "test": "npm run test:demo && npm run test:ime",
+    "test:demo": "node scripts/test-demo.js",
+    "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js"
+  },
+  "keywords": [
+    "agent-skill",
+    "i18n",
+    "l10n",
+    "layout-qa",
+    "playwright",
+    "cdp",
+    "cjk",
+    "ime",
+    "rtl",
+    "pseudo-localization"
+  ],
+  "author": "clark970417-eng",
+  "license": "MIT",
+  "dependencies": {
+    "@babel/parser": "7.29.14",
+    "@babel/traverse": "7.29.14",
+    "playwright": "^1.50.0"
+  }
+}

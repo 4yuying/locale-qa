@@ -1,0 +1,100 @@
+---
+name: locale-layout-qa
+description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification.
+---
+
+# locale-layout-qa
+
+A deterministic verification gate and closed-loop repair workflow for multilingual web UIs. Instead of burning vision tokens on full-page screenshots, this skill runs real Chromium layout geometry checks, CDP font forensics, and i18n integrity probes — optionally saving 24px-padded crops only for failing nodes — then guides you to fix every critical defect until `criticalCount === 0`.
+
+## When to Use
+
+- Auditing a web app, Electron, or Tauri UI across a `locale x viewport` matrix (e.g. `en`, `de`, `ja`, `zh-TW`, `ar`).
+- Stress-testing an English-only UI for translation readiness using `--pseudo-loc` (+35% text & placeholder expansion).
+- Verifying CJK typography (`<html lang>`, `zh-Hant` vs `zh-Hans`, sans-serif vs. unintended `PMingLiU` / `SimSun` / `MS Mincho` / `Hiragino Mincho ProN` fallback).
+- Running a closed-loop UI fix cycle after CSS or copy changes.
+- Checking composition-sensitive input such as Enter-to-send, Escape in a dialog, drafts with value transforms, shortcuts, focus, or autocomplete.
+
+## Quick Start
+
+```bash
+# Single URL audit with 24px-padded element crops
+node scripts/run-qa.js \
+  --url "http://localhost:4173/broken.html" \
+  --viewports "1280x800,390x844" \
+  --crop-dir "./qa-crops" \
+  --out "./qa-report.json"
+
+# Multi-locale matrix audit (query | path | cookie | storage)
+node scripts/run-qa.js \
+  --url "http://localhost:5173" \
+  --locales "en,ja,zh-Hant,de,ar" \
+  --locale-mode query \
+  --locale-param lang \
+  --viewports "1280x800,390x844" \
+  --crop-dir "./qa-crops" \
+  --out "./qa-report.json"
+
+# +35% pseudo-localization stress test
+node scripts/run-qa.js \
+  --url "http://localhost:4173/fixed.html" \
+  --pseudo-loc \
+  --out "./qa-pseudo-report.json"
+```
+
+## Closed-Loop Repair Protocol
+
+Follow this exact priority order when fixing issues reported by `run-qa.js`:
+
+1. **Run the Probe & Read JSON First**: Execute `scripts/run-qa.js` and inspect `summary.criticalCount`, `matrix[]`, and `issues[]` (`LLQA-001`, `pixelBudget`, `recommendation`). Only open `issue.cropPath` when DOM metrics alone are ambiguous.
+2. **Fix Defensive CSS First** (`geometry` issues):
+   - Replace fixed `width` / `height` on text containers with `min-width` / `min-height` or `fit-content`.
+   - Allow wrapping (`white-space: normal; overflow-wrap: anywhere;`) or flex wrapping (`flex-wrap: wrap; gap: ...`).
+   - Add `min-width: 0` on flex/grid children that overflow their parent.
+   - Replace physical margins/paddings with CSS Logical Properties (`margin-inline-start`, `padding-inline-end`, `text-align: start`).
+3. **Fix Document Language, Direction & Font Stacks** (`font-forensics` & `rtl` issues):
+   - Consult `references/cjk-and-rtl-playbook.md` for locale-scoped font stacks and RTL checklists.
+   - Set accurate `<html lang="...">` (`zh-TW`/`zh-Hant`, `zh-CN`/`zh-Hans`, `ja`, `de`, `ar`) and `button, input { font-family: inherit; }`.
+   - Add `dir="rtl"` on `<html>` (or RTL containers) when rendering Arabic, Hebrew, or Persian.
+4. **Fix i18n Integrity & Targeted Copy Trimming** (`integrity` issues):
+   - Replace leaked raw i18n keys in text nodes, `<input placeholder>`, and `aria-label`.
+   - Ensure all interpolation placeholders (`{userName}`, `{{count}}`, `${var}`, `%s`, `%d`) are bound at runtime.
+   - Only shorten copy if CSS cannot accommodate the text at the target viewport, guided by `issue.pixelBudget`.
+5. **Re-Verify Until Clean**: Re-run `scripts/run-qa.js` with the exact same arguments. Do not stop until `summary.criticalCount === 0` (exit code `0`).
+
+## IME Doctor repair loop
+
+1. Select the affected input and write down its intended behavior during composition, on commit or cancel, and during ordinary typing. Use a development or test route with mock or local actions and sample text.
+2. Add the relevant source files and browser scenarios to an IME config. Use selectors for actual action counts, dialog visibility, text, and focus. Declare whether live search is allowed and define the observation window for any debounce.
+3. Run `node scripts/run-qa.js --checks ime --ime-config path/to/ime.json --url http://localhost:5173 --json`. Omit `--url` for source-only checks. Use `--checks all` to run Locale QA in the same command. See the [IME Doctor guide](./references/ime-doctor.md) for a working config and supported expectations.
+4. Read `ime.coverage`, `ime.results`, and the linked issue codes. Use source locations to investigate static risks and compare expected outcomes with the observed values, counts, focus, and event order for synthetic failures. When native behavior matters, reproduce with the installed input method and record the browser, OS, input method, scenario, and outcome.
+5. Change the smallest responsible handler or value update. Follow the framework's event model and product behavior. Keep ordinary shortcuts, typing, search, and form submission working. A compatibility fallback needs evidence from the affected browser and input method.
+6. Re-run the failing scenario, then ordinary typing and the intended action. Check consecutive composition sessions for extra actions and run the relevant layout, font, and integrity probes again. Report which checks ran, which failed or were inconclusive, and which browser and input-method combinations still need native verification.
+
+## CLI Options & Exit Codes
+
+| Flag | Default | Description |
+| --- | --- | --- |
+| `--url` | *(required for browser checks)* | Target URL to audit (supports `{locale}` in `path` mode) |
+| `--checks` | `locale` / `all` with IME config | `locale`, `ime`, or `all` |
+| `--ime-config` | *(disabled)* | JSON file with IME sources, browser scenarios, and required coverage |
+| `--locale` | auto | Single expected locale code (e.g. `zh-TW`, `ja`, `de`, `ar`) |
+| `--locales` | *(single)* | Comma-separated locale matrix (e.g. `en,ja,zh-Hant,de,ar`) |
+| `--locale-mode` | `none` / `query` | `none`, `query`, `path`, `cookie`, or `storage` |
+| `--locale-param` | `lang` | Query param, cookie name, or `localStorage` key |
+| `--viewports` | `1280x800,390x844` | Comma-separated `WxH` viewport list |
+| `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing |
+| `--wait-ms` | `150` | Extra settle delay (ms) after `document.fonts.ready` |
+| `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
+| `--ignore-selector` | *(none)* | CSS selector to exclude from geometry probes |
+| `--ignore-code` | *(none)* | Comma-separated defect codes to suppress (e.g. `PARENT_BOUNDS_ESCAPE`) |
+| `--out` | *(disabled)* | Write full JSON report to file (auto-creates parent dirs) |
+| `--json` | `false` | Print pure JSON report directly to stdout (ideal for single-turn agent runs) |
+| `--crop-dir` | *(disabled)* | Save 24px-padded red-boxed element crops for failing nodes |
+| `--max-crops` | `24` | Maximum number of element crops to save |
+| `--screenshot-dir` | *(disabled)* | Save full-page annotated PNG screenshots for failing viewports |
+| `--fail-on` | `critical` | Exit non-zero on `critical`, `warning`, or `none` |
+
+- Exit `0` means the configured gate found no blocking result. Check `ime.coverage` for the evidence modes exercised.
+- Exit `1` means findings reached the failure threshold or required IME coverage is missing.
+- Exit `2` means invalid arguments or configuration, or an execution error.

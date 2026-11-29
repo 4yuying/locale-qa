@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>IME Doctor | Locale QA</title>
+  <link rel="stylesheet" href="ime.css">
+  <script type="module" src="ime.js"></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <a href="fixed.html">Locale QA demo</a>
+      <h1>IME Doctor</h1>
+      <p>Compare input behavior while composing Chinese, Japanese, or Korean text. The examples run locally and counts represent simulated application actions.</p>
+    </header>
+
+    <section class="card" aria-labelledby="chat-title">
+      <h2 id="chat-title">Enter to send</h2>
+      <p>Confirm a candidate with Enter, then press Enter again to send the message.</p>
+      <div class="fixtures">
+        <div class="fixture faulty">
+          <label for="chat-faulty">Intentionally faulty message</label>
+          <textarea id="chat-faulty" data-ime-fixture data-counter="chat-faulty-count" rows="2"></textarea>
+          <div class="actions">
+            <button id="chat-faulty-send" type="button">Send</button>
+            <span>Messages sent <output id="chat-faulty-count">0</output></span>
+          </div>
+        </div>
+        <div class="fixture">
+          <label for="chat-corrected">Corrected message</label>
+          <textarea id="chat-corrected" data-ime-fixture data-counter="chat-corrected-count" rows="2"></textarea>
+          <div class="actions">
+            <button id="chat-corrected-send" type="button">Send</button>
+            <span>Messages sent <output id="chat-corrected-count">0</output></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="escape-title">
+      <h2 id="escape-title">Escape to close</h2>
+      <p>Use Escape while a candidate is active. After the composition ends, Escape should close the panel.</p>
+      <div class="fixtures">
+        <div class="fixture faulty">
+          <h3 id="escape-faulty-title">Intentionally faulty panel</h3>
+          <div id="escape-faulty-modal" role="dialog" aria-labelledby="escape-faulty-title">
+            <label for="escape-faulty">Display name</label>
+            <input id="escape-faulty" type="text" data-ime-fixture data-counter="escape-faulty-count" autocomplete="off">
+          </div>
+          <div class="actions">
+            <button id="escape-faulty-open" type="button" aria-controls="escape-faulty-modal">Show panel</button>
+            <span>Times closed <output id="escape-faulty-count">0</output></span>
+          </div>
+        </div>
+        <div class="fixture">
+          <h3 id="escape-corrected-title">Corrected panel</h3>
+          <div id="escape-corrected-modal" role="dialog" aria-labelledby="escape-corrected-title">
+            <label for="escape-corrected">Display name</label>
+            <input id="escape-corrected" type="text" data-ime-fixture data-counter="escape-corrected-count" autocomplete="off">
+          </div>
+          <div class="actions">
+            <button id="escape-corrected-open" type="button" aria-controls="escape-corrected-modal">Show panel</button>
+            <span>Times closed <output id="escape-corrected-count">0</output></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="transform-title">
+      <h2 id="transform-title">Limit after composition</h2>
+      <p>Compose more than three Unicode code points. The corrected field applies its limit when the text commits.</p>
+      <div class="fixtures">
+        <div class="fixture faulty">
+          <label for="transform-faulty">Intentionally faulty name</label>
+          <input id="transform-faulty" type="text" data-ime-fixture autocomplete="off">
+        </div>
+        <div class="fixture">
+          <label for="transform-corrected">Corrected name</label>
+          <input id="transform-corrected" type="text" data-ime-fixture autocomplete="off">
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="updates-title">
+      <h2 id="updates-title">Search and input updates</h2>
+      <p>These search fields have different intended behavior. The replacement field keeps the same text, selection, and focus after one DOM update.</p>
+      <div class="fixtures">
+        <div class="fixture">
+          <label for="search-live">Search during composition</label>
+          <input id="search-live" type="text" data-ime-fixture data-counter="search-live-count" autocomplete="off">
+          <span>Local search callbacks <output id="search-live-count">0</output></span>
+        </div>
+        <div class="fixture">
+          <label for="search-delayed">Search on commit</label>
+          <input id="search-delayed" type="text" data-ime-fixture data-counter="search-delayed-count" autocomplete="off">
+          <span>Local search callbacks <output id="search-delayed-count">0</output></span>
+        </div>
+        <div class="fixture">
+          <label for="replace-safe">Replace input after commit</label>
+          <input id="replace-safe" type="text" data-ime-fixture data-counter="replace-safe-count" autocomplete="off">
+          <span>DOM replacements <output id="replace-safe-count">0</output></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="recorder-title">
+      <h2 id="recorder-title">Event inspector</h2>
+      <p>For a native run, switch to an installed input method and enter your environment below. Use sample text. The recorder keeps its trace in this tab until you clear it or reload.</p>
+      <form id="manual-setup" autocomplete="off">
+        <div class="form-fields">
+          <div>
+            <label for="scenario">Fixture</label>
+            <select id="scenario">
+              <option value="chat-corrected">Enter to send · Corrected</option>
+              <option value="chat-faulty">Enter to send · Intentionally faulty</option>
+              <option value="escape-corrected">Escape to close · Corrected</option>
+              <option value="escape-faulty">Escape to close · Intentionally faulty</option>
+              <option value="transform-corrected">Character limit · Corrected</option>
+              <option value="transform-faulty">Character limit · Intentionally faulty</option>
+              <option value="search-live">Search during composition</option>
+              <option value="search-delayed">Search on commit</option>
+              <option value="replace-safe">Preserve input on replacement</option>
+            </select>
+          </div>
+          <div>
+            <label for="os">Operating system and version</label>
+            <input id="os" type="text" placeholder="e.g. macOS 26.3" maxlength="100" required>
+          </div>
+          <div>
+            <label for="browser">Browser and version</label>
+            <input id="browser" type="text" placeholder="e.g. Safari 26.3" maxlength="100" required>
+          </div>
+          <div>
+            <label for="input-method">Input method</label>
+            <input id="input-method" type="text" placeholder="e.g. Japanese Romaji" maxlength="100" required>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Start manual run</button>
+          <button type="button" id="run-synthetic">Run synthetic sample</button>
+        </div>
+      </form>
+      <p id="recording-status" role="status">No recorded run. Typing in a fixture will still show its events.</p>
+
+      <div class="actions inspector-actions">
+        <label class="checkbox"><input type="checkbox" id="show-text"> Include text and printable keys in this trace</label>
+        <button type="button" id="clear-trace">Clear trace</button>
+      </div>
+      <div class="trace" tabindex="0" role="region" aria-label="Recorded input events">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">#</th><th scope="col">Field</th><th scope="col">Event</th><th scope="col">Key</th>
+              <th scope="col">Composing</th><th scope="col">Trusted</th><th scope="col">Value</th><th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="event-rows"><tr><td colspan="8">No events yet.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="note">The inspector keeps the latest 120 events. Browser-generated focus and automation events can be trusted. Use the recorded run mode to identify a manual IME session.</p>
+      <div class="actions export-actions">
+        <label for="manual-outcome">Manual outcome</label>
+        <select id="manual-outcome" disabled>
+          <option value="inconclusive">Inconclusive</option>
+          <option value="passed">Passed</option>
+          <option value="failed">Failed</option>
+        </select>
+        <button type="button" id="download-trace" disabled>Download local trace</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

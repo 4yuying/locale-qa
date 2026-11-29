@@ -1,0 +1,1000 @@
+{
+  "url": "http://127.0.0.1:4173/fixed.html",
+  "locales": [
+    "zh-TW"
+  ],
+  "pseudoLoc": false,
+  "timestamp": "2026-11-29T10:20:24.137Z",
+  "summary": {
+    "totalIssues": 4,
+    "criticalCount": 1,
+    "warningCount": 3,
+    "runsCompleted": 1,
+    "cropsSaved": 0,
+    "passed": false
+  },
+  "matrix": [
+    {
+      "locale": "zh-TW",
+      "viewport": "1280x800",
+      "url": "http://127.0.0.1:4173/fixed.html",
+      "totalIssues": 0,
+      "criticalCount": 0
+    }
+  ],
+  "issues": [
+    {
+      "id": "LLQA-001",
+      "probe": "ime",
+      "code": "IME_ENTER_SUBMIT",
+      "severity": "warning",
+      "evidenceMode": "static",
+      "outcome": "needs-review",
+      "confidence": "potential-risk",
+      "file": "demo/ime.js",
+      "event": "keydown",
+      "key": "Enter",
+      "line": 34,
+      "column": 5,
+      "snippet": "sendMessage(event.currentTarget)",
+      "message": "Enter can reach a submit action while the keyboard event indicates active composition. Confirming a candidate may submit unfinished text.",
+      "recommendation": "Verify the submit counter during candidate confirmation and a separate Enter after commit. Gate the submit action with the component’s composition state, or use normal form submission if it matches the interaction.",
+      "reproduction": "Start composing Chinese, Japanese, or Korean text in the field. Press Enter to confirm a candidate, then press Enter again after composition. Compare the action counter at both steps."
+    },
+    {
+      "id": "LLQA-002",
+      "probe": "ime",
+      "code": "IME_ESCAPE_DISMISS",
+      "severity": "warning",
+      "evidenceMode": "static",
+      "outcome": "needs-review",
+      "confidence": "potential-risk",
+      "file": "demo/ime.js",
+      "event": "keydown",
+      "key": "Escape",
+      "line": 57,
+      "column": 31,
+      "snippet": "closeDialog(event.currentTarget)",
+      "message": "Escape can reach a dismiss action while the keyboard event indicates active composition. Canceling a candidate may also close the interface.",
+      "recommendation": "Keep the dismiss action available after composition. Verify the modal or action count when Escape cancels a candidate and when Escape is pressed again.",
+      "reproduction": "Start a candidate in the dialog’s input, press Escape to cancel composition, and check that the dialog remains open. Press Escape again to confirm normal dismissal."
+    },
+    {
+      "id": "LLQA-003",
+      "probe": "ime",
+      "code": "IME_COMPOSING_VALUE_REWRITE",
+      "severity": "warning",
+      "evidenceMode": "static",
+      "outcome": "needs-review",
+      "confidence": "potential-risk",
+      "file": "demo/ime.js",
+      "event": "input",
+      "line": 78,
+      "column": 3,
+      "snippet": "event.target.value = limitText(event.target.value)",
+      "message": "This handler rewrites the editable value during composition. The transformation may alter unfinished text or move the caret.",
+      "recommendation": "Keep the draft value as entered during composition and apply the intended transformation at the commit boundary. Verify the resulting text, selection, and focus.",
+      "reproduction": "Compose text that the transformation would change or truncate. Inspect the intermediate draft and selection, commit the candidate, and check the final text."
+    },
+    {
+      "id": "LLQA-004",
+      "probe": "ime",
+      "code": "IME_SCENARIO_MISMATCH",
+      "severity": "critical",
+      "evidenceMode": "synthetic",
+      "outcome": "failed",
+      "scenarioId": "chat-faulty",
+      "locale": "zh-TW",
+      "viewport": "1280x800",
+      "url": "http://127.0.0.1:4173/ime.html",
+      "selector": "#chat-faulty",
+      "message": "IME scenario \"chat-faulty\" observed an outcome that differed from the configured expectation.",
+      "recommendation": "Check composition state before sending on Enter, then verify that ordinary Enter still sends exactly once.",
+      "evidence": {
+        "expected": {
+          "duringComposition": {
+            "actionCount": 0,
+            "value": "日本語",
+            "focused": true
+          },
+          "afterNormalAction": {
+            "actionCount": 1
+          }
+        },
+        "actual": [
+          {
+            "iteration": 1,
+            "phase": "duringComposition",
+            "expected": {
+              "actionCount": 0,
+              "value": "日本語",
+              "focused": true
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 1
+            },
+            "mismatches": [
+              {
+                "property": "actionCount",
+                "expected": 0,
+                "observed": 1
+              }
+            ]
+          },
+          {
+            "iteration": 1,
+            "phase": "afterComposition",
+            "expected": null,
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 1
+            },
+            "mismatches": []
+          },
+          {
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "expected": {
+              "actionCount": 1
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 2
+            },
+            "mismatches": [
+              {
+                "property": "actionCount",
+                "expected": 1,
+                "observed": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ime": {
+    "status": "failed",
+    "coverage": {
+      "static": {
+        "status": "needs-review",
+        "configured": 1,
+        "plannedRuns": 1,
+        "completed": 1,
+        "outcomes": {
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "unsupported": 0,
+          "needs-review": 1,
+          "execution-error": 0
+        }
+      },
+      "synthetic": {
+        "status": "failed",
+        "configured": 2,
+        "plannedRuns": 2,
+        "completed": 2,
+        "outcomes": {
+          "passed": 1,
+          "failed": 1,
+          "skipped": 0,
+          "unsupported": 0,
+          "needs-review": 0,
+          "execution-error": 0
+        },
+        "limitation": "Composition uses scripted DOM events. Browser automation does not exercise an operating-system IME or its candidate window."
+      },
+      "native": {
+        "status": "unsupported",
+        "configured": 0,
+        "plannedRuns": 0,
+        "completed": 0,
+        "outcomes": {
+          "passed": 0,
+          "failed": 0,
+          "skipped": 0,
+          "unsupported": 0,
+          "needs-review": 0,
+          "execution-error": 0
+        },
+        "detail": "Native IME verification is manual. Record the OS, browser version, input method and scenario using the demo or a local test page."
+      }
+    },
+    "requiredCoverage": [
+      "static",
+      "synthetic"
+    ],
+    "missingRequiredCoverage": [],
+    "results": [
+      {
+        "id": "demo/ime.js",
+        "mode": "static",
+        "file": "demo/ime.js",
+        "environment": {
+          "analyzer": "Babel AST"
+        },
+        "outcome": "needs-review",
+        "handlersInspected": 9,
+        "findingCount": 3,
+        "inconclusiveCount": 0,
+        "unresolvedHandlers": 0,
+        "reviews": [],
+        "reason": "Use a configured browser scenario to verify the reported or unresolved handler paths."
+      },
+      {
+        "id": "chat-faulty",
+        "mode": "synthetic",
+        "type": "compose",
+        "selector": "#chat-faulty",
+        "expected": {
+          "duringComposition": {
+            "actionCount": 0,
+            "value": "日本語",
+            "focused": true
+          },
+          "afterNormalAction": {
+            "actionCount": 1
+          }
+        },
+        "environment": {
+          "browser": "chromium",
+          "browserVersion": "159.0.8154.6",
+          "headless": true,
+          "platform": "darwin",
+          "osRelease": "25.6.0",
+          "locale": "zh-TW",
+          "viewport": "1280x800",
+          "url": "http://127.0.0.1:4173/ime.html"
+        },
+        "reproduction": {
+          "type": "compose",
+          "text": "日本語",
+          "compositionKey": "Enter",
+          "normalKey": "Enter",
+          "repeat": 1,
+          "counterSelector": "#chat-faulty-count",
+          "visibilitySelector": null,
+          "settleMs": 0,
+          "timeoutMs": 3000
+        },
+        "actual": [
+          {
+            "iteration": 1,
+            "phase": "duringComposition",
+            "expected": {
+              "actionCount": 0,
+              "value": "日本語",
+              "focused": true
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 1
+            },
+            "mismatches": [
+              {
+                "property": "actionCount",
+                "expected": 0,
+                "observed": 1
+              }
+            ]
+          },
+          {
+            "iteration": 1,
+            "phase": "afterComposition",
+            "expected": null,
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 1
+            },
+            "mismatches": []
+          },
+          {
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "expected": {
+              "actionCount": 1
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 2
+            },
+            "mismatches": [
+              {
+                "property": "actionCount",
+                "expected": 1,
+                "observed": 2
+              }
+            ]
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "iteration": 0,
+            "phase": "initial",
+            "type": "focusin",
+            "key": null,
+            "data": null,
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 2,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "compositionstart",
+            "key": null,
+            "data": "",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 3,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "compositionupdate",
+            "key": null,
+            "data": "日本語",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 4,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "beforeinput",
+            "key": null,
+            "data": "日本語",
+            "inputType": "insertCompositionText",
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 5,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "input",
+            "key": null,
+            "data": "日本語",
+            "inputType": "insertCompositionText",
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 6,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "keydown",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 7,
+            "iteration": 1,
+            "phase": "afterComposition",
+            "type": "compositionend",
+            "key": null,
+            "data": "日本語",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": false,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 8,
+            "iteration": 1,
+            "phase": "afterComposition",
+            "type": "keyup",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 9,
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "type": "keydown",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 10,
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "type": "keyup",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          }
+        ],
+        "notes": [],
+        "initial": {
+          "input": {
+            "node": 1,
+            "focused": false,
+            "replaced": false,
+            "value": "",
+            "selection": {
+              "start": 0,
+              "end": 0,
+              "direction": "none"
+            }
+          },
+          "value": "",
+          "focused": false,
+          "actionCount": 0
+        },
+        "droppedEvents": 0,
+        "outcome": "failed"
+      },
+      {
+        "id": "chat-corrected",
+        "mode": "synthetic",
+        "type": "compose",
+        "selector": "#chat-corrected",
+        "expected": {
+          "duringComposition": {
+            "actionCount": 0,
+            "value": "日本語",
+            "focused": true
+          },
+          "afterNormalAction": {
+            "actionCount": 1
+          }
+        },
+        "environment": {
+          "browser": "chromium",
+          "browserVersion": "159.0.8154.6",
+          "headless": true,
+          "platform": "darwin",
+          "osRelease": "25.6.0",
+          "locale": "zh-TW",
+          "viewport": "1280x800",
+          "url": "http://127.0.0.1:4173/ime.html"
+        },
+        "reproduction": {
+          "type": "compose",
+          "text": "日本語",
+          "compositionKey": "Enter",
+          "normalKey": "Enter",
+          "repeat": 1,
+          "counterSelector": "#chat-corrected-count",
+          "visibilitySelector": null,
+          "settleMs": 0,
+          "timeoutMs": 3000
+        },
+        "actual": [
+          {
+            "iteration": 1,
+            "phase": "duringComposition",
+            "expected": {
+              "actionCount": 0,
+              "value": "日本語",
+              "focused": true
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 0
+            },
+            "mismatches": []
+          },
+          {
+            "iteration": 1,
+            "phase": "afterComposition",
+            "expected": null,
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 0
+            },
+            "mismatches": []
+          },
+          {
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "expected": {
+              "actionCount": 1
+            },
+            "observations": {
+              "input": {
+                "node": 1,
+                "focused": true,
+                "replaced": false,
+                "value": "日本語",
+                "selection": {
+                  "start": 3,
+                  "end": 3,
+                  "direction": "none"
+                }
+              },
+              "value": "日本語",
+              "focused": true,
+              "actionCount": 1
+            },
+            "mismatches": []
+          }
+        ],
+        "events": [
+          {
+            "sequence": 1,
+            "iteration": 0,
+            "phase": "initial",
+            "type": "focusin",
+            "key": null,
+            "data": null,
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 2,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "compositionstart",
+            "key": null,
+            "data": "",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 3,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "compositionupdate",
+            "key": null,
+            "data": "日本語",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 4,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "beforeinput",
+            "key": null,
+            "data": "日本語",
+            "inputType": "insertCompositionText",
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "",
+              "selection": {
+                "start": 0,
+                "end": 0,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 5,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "input",
+            "key": null,
+            "data": "日本語",
+            "inputType": "insertCompositionText",
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 6,
+            "iteration": 1,
+            "phase": "duringComposition",
+            "type": "keydown",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": true,
+            "compositionActive": true,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 7,
+            "iteration": 1,
+            "phase": "afterComposition",
+            "type": "compositionend",
+            "key": null,
+            "data": "日本語",
+            "inputType": null,
+            "isComposing": null,
+            "compositionActive": false,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 8,
+            "iteration": 1,
+            "phase": "afterComposition",
+            "type": "keyup",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": false,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 9,
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "type": "keydown",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          },
+          {
+            "sequence": 10,
+            "iteration": 1,
+            "phase": "afterNormalAction",
+            "type": "keyup",
+            "key": "Enter",
+            "data": null,
+            "inputType": null,
+            "isComposing": false,
+            "compositionActive": false,
+            "isTrusted": true,
+            "input": {
+              "node": 1,
+              "focused": true,
+              "replaced": false,
+              "value": "日本語",
+              "selection": {
+                "start": 3,
+                "end": 3,
+                "direction": "none"
+              }
+            }
+          }
+        ],
+        "notes": [],
+        "initial": {
+          "input": {
+            "node": 1,
+            "focused": false,
+            "replaced": false,
+            "value": "",
+            "selection": {
+              "start": 0,
+              "end": 0,
+              "direction": "none"
+            }
+          },
+          "value": "",
+          "focused": false,
+          "actionCount": 0
+        },
+        "droppedEvents": 0,
+        "outcome": "passed"
+      }
+    ]
+  }
+}
