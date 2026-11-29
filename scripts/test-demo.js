@@ -85,6 +85,17 @@ const customServer = http.createServer((req, res) => {
   .card-stretch { position: relative; width: 180px; height: 60px; background: #f1f5f9; }
   .stretched-link { position: absolute; inset: 0; }
   .card-ribbon { position: relative; z-index: 1; display: inline-block; padding: 2px 6px; background: #2563eb; color: #fff; }
+  .scroll-list { height: 56px; width: 220px; overflow-y: auto; border: 1px solid #cbd5e1; margin-top: 12px; }
+  .scroll-row { height: 28px; line-height: 28px; padding: 0 8px; }
+  .scroll-collide { display: flex; height: 28px; align-items: center; }
+  .sc-a { padding: 2px 6px; background: #dbeafe; }
+  .sc-b { margin-left: -18px; padding: 2px 6px; background: #fee2e2; }
+  .scroll-trunc { width: 90px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .tw-sr-only { position: absolute; width: 100px; height: 20px; clip-path: inset(50%); overflow: hidden; }
+  .pure-serif { font-family: "Songti TC", "Georgia"; }
+  .mixed-sans-serif { font-family: "Inter", "Songti TC"; }
+  .legacy-a { font-family: "PMingLiU", sans-serif; }
+  .legacy-b { font-family: "SimSun", sans-serif; }
 </style></head>
 <body>
   <div class="latin-flood">${latinPadding}</div>
@@ -101,7 +112,29 @@ const customServer = http.createServer((req, res) => {
   </div>
   <svg width="100" height="40"><text x="0" y="20">SVG label</text><text x="0" y="20">Overlapping SVG</text></svg>
   <a id="skip-link" class="sr-only" href="#main">Skip to content</a>
-  <div class="collapsed-drawer"><span id="drawer-hidden">Hidden collapsed drawer text</span></div>
+  <span id="tw-sr-only" class="tw-sr-only legacy-a">sr.hidden.key {count} 繁體中文隱藏字</span>
+  <div class="collapsed-drawer"><span id="drawer-hidden">Hidden collapsed drawer text</span><p id="drawer-hidden-cjk" class="legacy-a">drawer.hidden.key {count} 繁體中文抽屜</p></div>
+  <details><summary id="closed-summary">More info</summary><p id="closed-details-body" class="legacy-a">details.hidden.key {x} 繁體中文折疊</p></details>
+  <blockquote id="pure-serif-no-generic" class="pure-serif">沒有通用關鍵字的純襯線引言</blockquote>
+  <p id="sans-primary-mixed-serif" class="mixed-sans-serif">混合無襯線與宋體的錯誤堆疊</p>
+  <div id="unnamed-cjk-group"><p class="legacy-a">第一個未命名段落</p><p class="legacy-b">第二個未命名段落</p></div>
+  <div class="scroll-list">
+    <div class="scroll-collide"><span id="sc-a" class="sc-a">Tag A</span><span id="sc-b" class="sc-b">Tag B</span></div>
+    <div id="scroll-item-2" class="scroll-row">Scroll row 2</div>
+    <div id="scroll-item-3" class="scroll-row">Scroll row 3</div>
+    <button id="scroll-truncated" class="scroll-trunc">Datenschutzeinstellungen verwalten</button>
+  </div>
+  <p id="below-scroll">Paragraph directly below scrollable container</p>
+  <p id="legit-tokens">Download report.final.pdf, config.prod.json, styles.module.css from shop.example.eu or api.service.cloud (SHA_256 / TLS_1_3).</p>
+  <p id="real-leaf-key">errors.not_found.page</p>
+  <p id="real-in-key">nav.sign.in</p>
+  <p id="positional-ph">Hello {0}, you have {1} messages.</p>
+  <input id="submit-leaked" type="submit" value="checkout.submit.label" />
+  <input id="button-ph" type="button" value="Pay {amount}" />
+  <input id="text-user-val" type="text" value="user.typed.value {raw}" />
+  <div id="rtl-isolated"><span dir="rtl" lang="ar">مرحباً بك</span> — Welcome</div>
+  <div id="rtl-bdi"><bdi>مرحباً بك</bdi> — Welcome</div>
+  <div id="rtl-unisolated-after"><span dir="rtl" lang="ar">مرحباً</span> عالم جديد</div>
   <pre><code><span id="code-token">billing.upgrade.cta {userName}</span></code></pre>
   <div id="code-box" class="scrollable-code">const veryLongUnbrokenCodeIdentifier = 1234567890;</div>
   <p class="inline-wrap">Read our <a id="link-a" href="#terms">Terms of Service and Privacy Policy</a> and <a id="link-b" href="#cookies">Cookie Settings</a>.</p>
@@ -156,7 +189,13 @@ const customServer = http.createServer((req, res) => {
 
   if (reqUrl.pathname === '/pseudo-icu') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end('<!doctype html><html lang="en"><head><title>Cart</title></head><body><p id="icu-placeholder">Cart: {items, plural, one {One item} other {Many items}}</p><p id="formatted-copy">Cart: many items</p></body></html>');
+    res.end('<!doctype html><html lang="en"><head><title>Cart</title></head><body><p id="icu-placeholder">Cart: {items, plural, one {One item} other {Many items}}</p><p id="positional-pseudo">Step {0} of {1}</p><p id="formatted-copy">Cart: many items</p></body></html>');
+    return;
+  }
+
+  if (reqUrl.pathname === '/xml-empty') {
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8' });
+    res.end('<?xml version="1.0" encoding="UTF-8"?><root><item>ok</item></root>');
     return;
   }
 
@@ -295,11 +334,31 @@ try {
   assert.ok(advReport.issues.some((i) => i.selector === '#inactive-clamp' && i.code === 'VERTICAL_OVERFLOW'), 'An inactive clamp declaration must not hide real vertical clipping');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#stretch-overlay')), 'Empty stretched-link overlay must NOT false-positive as collision');
 
-  for (const selector of ['#hidden-copy', '#transparent-shadow-btn', '#transparent-shadow-key', '#clipped-shadow-btn', '#font-marker']) {
-    assert.ok(!advReport.issues.some((i) => i.selector.includes(selector)), `Unexpected finding on hidden or unchanged app content at ${selector}`);
+  for (const selector of [
+    '#hidden-copy', '#transparent-shadow-btn', '#transparent-shadow-key', '#clipped-shadow-btn', '#font-marker',
+    '#tw-sr-only', '#drawer-hidden-cjk', '#closed-details-body', '#pure-serif-no-generic',
+    '#legit-tokens', '#text-user-val', '#rtl-isolated', '#rtl-bdi'
+  ]) {
+    assert.ok(!advReport.issues.some((i) => i.selector.includes(selector)), `Unexpected finding on hidden or legitimate content at ${selector}`);
   }
+  assert.ok(
+    !advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#below-scroll')),
+    'Scrolled-out items inside overflow-y:auto must NOT false-positive as SIBLING_COLLISION against outside siblings'
+  );
 
   // MUST catch
+  assert.ok(advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#sc-a') && i.selector.includes('#sc-b')), 'Must STILL catch collisions INSIDE visible scrollable container');
+  assert.ok(advReport.issues.some((i) => i.code === 'TEXT_TRUNCATED' && i.selector === '#scroll-truncated'), 'Must STILL catch overflow/truncation on items below the fold inside scrollable containers');
+  assert.ok(advReport.issues.some((i) => i.code === 'UNINTENDED_CJK_SERIF_FALLBACK' && i.selector === '#sans-primary-mixed-serif'), 'Must catch sans-first mixed CJK serif stack even without generic sans-serif');
+  const unnamedCjkFindings = advReport.issues.filter((i) => i.code === 'UNINTENDED_CJK_SERIF_FALLBACK' && i.selector.includes('#unnamed-cjk-group'));
+  assert.equal(unnamedCjkFindings.length, 2, 'Both unnamed <p> CJK serif nodes must be reported with distinct selectors');
+  assert.equal(new Set(unnamedCjkFindings.map((i) => i.selector)).size, 2, 'Unnamed CJK selectors must be disambiguated');
+  assert.ok(advReport.issues.some((i) => i.code === 'LEAKED_I18N_KEY' && i.selector === '#real-leaf-key'), 'Must STILL catch real i18n keys ending in common English words like .page');
+  assert.ok(advReport.issues.some((i) => i.code === 'LEAKED_I18N_KEY' && i.selector === '#real-in-key'), 'Must STILL catch real i18n keys ending in .in');
+  assert.ok(advReport.issues.some((i) => i.code === 'UNRESOLVED_PLACEHOLDER' && i.selector === '#positional-ph' && i.textSample === '{0}'), 'Must catch positional {0} placeholders');
+  assert.ok(advReport.issues.some((i) => i.code === 'LEAKED_I18N_KEY' && i.selector === '#submit-leaked'), 'Must catch leaked i18n key on <input type="submit" value="...">');
+  assert.ok(advReport.issues.some((i) => i.code === 'UNRESOLVED_PLACEHOLDER' && i.selector === '#button-ph'), 'Must catch unresolved placeholder on <input type="button" value="...">');
+  assert.ok(advReport.issues.some((i) => i.code === 'MISSING_RTL_DIR' && i.selector === '#rtl-unisolated-after'), 'Must catch unisolated RTL text following an isolated RTL span');
   assert.ok(advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#cb-a') && i.selector.includes('#cb-b')), 'Must STILL catch collisions INSIDE the same fixed overlay');
   assert.ok(advReport.issues.some((i) => i.code === 'UNINTENDED_CJK_SERIF_FALLBACK' && i.selector === '#bad-cjk'), 'Must catch Hiragino Mincho ProN even after 95 Latin nodes');
   assert.ok(advReport.issues.some((i) => i.code === 'HORIZONTAL_OVERFLOW' && i.selector === '#de-word'), 'Must catch unclipped German overflow');
@@ -331,8 +390,18 @@ try {
     pseudoLoc: true
   });
   const icuFindings = pseudoIcuReport.issues.filter((i) => i.code === 'UNRESOLVED_PLACEHOLDER');
-  assert.deepEqual(icuFindings.map((i) => i.selector), ['#icu-placeholder']);
+  assert.deepEqual(icuFindings.map((i) => i.selector), ['#icu-placeholder', '#positional-pseudo']);
   assert.equal(icuFindings[0].textSample, '{items, plural, one {One item}');
+  assert.equal(icuFindings[1].textSample, '{0}');
+
+  // Non-HTML XML document without document.body must complete cleanly without crashing probes
+  const xmlReport = await runQA({
+    url: new URL('/xml-empty', customUrl).href,
+    viewports: '1280x800'
+  });
+  assert.equal(xmlReport.summary.passed, true, 'XML document without document.body should not crash probes');
+  assert.equal(xmlReport.executionErrors, undefined);
+  assert.equal(xmlReport.localeCoverage.runs[0].status, 'passed');
 
   // Check computed CSS direction and the writing system of each locale.
   const directionReport = await runQA({

@@ -2,6 +2,7 @@ import os from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
+import { formatBrowserError } from '../evidence.js';
 import { isSensitiveKey } from './config.js';
 import { redactDiagnostic, redactUrl } from './report.js';
 
@@ -40,7 +41,7 @@ function accessField(value, field) {
 }
 
 function compactError(error) {
-  return redactDiagnostic(String(error?.message ?? error).split('\n')[0]).slice(0, 500);
+  return redactDiagnostic(formatBrowserError(error)).slice(0, 500);
 }
 
 function isUnsupported(error) {
@@ -98,9 +99,13 @@ async function inspectDom(page, step, timeout) {
 }
 
 function requestBody(request) {
-  const type = request.headers()['content-type'] ?? '';
+  const type = (request.headers()['content-type'] ?? '').toLowerCase();
   if (type.includes('application/json') || type.includes('+json') || type.includes('application/x-www-form-urlencoded')) {
-    return request.postDataJSON();
+    try {
+      return request.postDataJSON();
+    } catch {
+      throw new Error(`Captured request payload could not be parsed as ${type.includes('json') ? 'JSON' : 'form data'}.`);
+    }
   }
   throw new Error('Capture supports JSON and URL-encoded form payloads. Use an adapter for other formats.');
 }
@@ -308,9 +313,19 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
 
   const runId = randomUUID();
   const timeoutMs = scenario.timeoutMs ?? 3000;
+  const pageErrors = [];
   let state;
   let current;
   let outcome = 'passed';
+  const onPageError = (error) => {
+    if (pageErrors.length < 5) {
+      pageErrors.push({
+        phase: current?.phase ?? 'step',
+        ...(current?.index != null ? { step: current.index } : {}),
+        message: compactError(error)
+      });
+    }
+  };
   try {
     if (browserError) throw browserError;
     const target = urlFor(baseURL, scenario.route, runId);
@@ -321,6 +336,7 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
     });
     state = { context, module: scenario.module, baseURL, runId, adapter, environment: result.environment, payloads: new Map() };
     state.page = await context.newPage();
+    state.page.on('pageerror', onPageError);
     for (const [index, step] of (scenario.setup ?? []).entries()) {
       current = { ...checkpoint(step, index + 1), phase: 'setup' };
       result.steps.push({ ...current, outcome: 'passed', ...await act(state, step, step.timeoutMs ?? timeoutMs) });
@@ -353,7 +369,7 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
           try {
             const screenshot = await captureEvidence(state.page, step.selector ? browserLocator(state.page, step) : null, row, result, scenario);
             if (screenshot) result.screenshot = screenshot;
-          } catch { row.evidenceNote = 'Screenshot capture was unavailable.'; }
+          } catch (error) { row.evidenceNote = `Screenshot capture was unavailable: ${compactError(error)}`; }
         }
       } else {
         const response = await act(state, step, step.timeoutMs ?? timeoutMs);
@@ -366,6 +382,16 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
     result.reason = compactError(error);
     if (current) result.steps.push({ ...current, ...error?.observation, outcome, detail: result.reason });
   } finally {
+    state?.page?.off('pageerror', onPageError);
+    if (pageErrors.length) {
+      result.pageErrors = pageErrors;
+      if (outcome === 'passed' || outcome === 'needs_review') {
+        outcome = 'execution_error';
+        const first = pageErrors[0];
+        const where = first.step != null ? `step ${first.step}` : first.phase;
+        result.reason = `The page threw an uncaught error during ${where}: ${first.message}`;
+      }
+    }
     if (state) {
       for (const [index, step] of (scenario.cleanup ?? []).entries()) {
         const row = { index: index + 1, op: step.op };

@@ -61,8 +61,8 @@ Follow this exact priority order when fixing issues reported by `run-qa.js`:
    - Set accurate `<html lang="...">` (`zh-TW`/`zh-Hant`, `zh-CN`/`zh-Hans`, `ja`, `de`, `ar`) and `button, input { font-family: inherit; }`.
    - Add `dir="rtl"` on `<html>` (or RTL containers) when rendering Arabic, Hebrew, or Persian.
 4. **Fix i18n Integrity & Targeted Copy Trimming** (`integrity` issues):
-   - Replace leaked raw i18n keys in text nodes, `<input placeholder>`, and `aria-label`.
-   - Ensure all interpolation placeholders (`{userName}`, `{{count}}`, `${var}`, `%s`, `%d`) are bound at runtime.
+   - Replace leaked raw i18n keys in text nodes, `<input placeholder>`, button-type `<input value>`, and `aria-label`.
+   - Ensure all interpolation placeholders (`{userName}`, `{{count}}`, `{0}`, `${var}`, `%s`, `%d`) are bound at runtime.
    - Only shorten copy if CSS cannot accommodate the text at the target viewport, guided by `issue.pixelBudget`.
 5. **Re-verify the fix**. Rerun with the same arguments and check the exit code, the expected matrix rows, and any selected `ime.coverage` and `scenarios.coverage`. Confirm the affected check ran and passed. Review missing coverage, unsupported checks, and execution errors before reporting completion.
 
@@ -101,7 +101,7 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--locale-param` | `lang` | Query param, cookie name, or `localStorage` key |
 | `--viewports` | `1280x800,390x844` | Comma-separated `WxH` viewport list |
 | `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing |
-| `--ready-selector` | *(disabled)* | Wait up to 10 seconds for a visible page-ready marker |
+| `--ready-selector` | *(disabled)* | Wait up to 10 seconds for the first visible match of a page-ready marker |
 | `--wait-ms` | `150` | Extra settle delay before waiting for fonts (0–30000 ms) |
 | `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
 | `--ignore-selector` | *(none)* | CSS selector to exclude from geometry probes |

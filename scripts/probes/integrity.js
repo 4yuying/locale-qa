@@ -9,6 +9,7 @@
 
 export async function applyPseudoLocalization(page) {
   await page.evaluate(() => {
+    if (!document.body) return;
     const MAP = {
       a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú',
       A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú'
@@ -18,8 +19,8 @@ export async function applyPseudoLocalization(page) {
       const match = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
       if (!match || !match[2]) return text;
       const [, lead, core, trail] = match;
-      // Preserve placeholders so the later integrity probe can still detect them.
-      const tokenRe = /\{\{\s*[a-zA-Z0-9_.]+\s*\}\}|\$?\{[a-zA-Z_][a-zA-Z0-9_.]*\}|(\{[a-zA-Z_][a-zA-Z0-9_.]*\s*,\s*(?:plural|select|selectordinal|number|date|time)\b)|(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b/g;
+      // Preserve placeholders (including positional {0} and ICU blocks) so the later integrity probe can still detect them.
+      const tokenRe = /\{\{\s*[a-zA-Z0-9_.]+\s*\}\}|\$?\{(?:[a-zA-Z_][a-zA-Z0-9_.]*|\d+)\}|(\{(?:[a-zA-Z_][a-zA-Z0-9_.]*|\d+)\s*,\s*(?:plural|select|selectordinal|number|date|time)\b)|(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b/g;
       const accent = (value) => value.replace(/[aeiouAEIOU]/g, (ch) => MAP[ch]);
       let accented = '';
       let offset = 0;
@@ -94,10 +95,21 @@ export async function runIntegrityProbe(page, options = {}) {
     const COMMON_TLDS = new Set([
       'com', 'org', 'net', 'io', 'dev', 'ai', 'app', 'co', 'gov', 'edu',
       'jp', 'tw', 'uk', 'de', 'cn', 'fr', 'kr', 'ca', 'au', 'nl', 'se',
-      'sh', 'gg', 'me', 'xyz', 'info', 'biz', 'local', 'localhost'
+      'sh', 'gg', 'me', 'xyz', 'info', 'biz', 'local', 'localhost',
+      'eu', 'ch', 'hk', 'sg', 'nz', 'pl', 'dk', 'fi', 'cz', 'mx', 'za', 'il', 'br',
+      'cloud', 'tech'
+    ]);
+    const COMMON_FILE_EXTENSIONS = new Set([
+      'pdf', 'json', 'js', 'mjs', 'cjs', 'ts', 'tsx', 'jsx', 'css', 'scss', 'less',
+      'html', 'htm', 'xml', 'yml', 'yaml', 'toml', 'md', 'txt', 'csv', 'tsv',
+      'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'ico',
+      'mp4', 'webm', 'mp3', 'wav', 'zip', 'gz', 'tar', 'tgz', 'wasm',
+      'docx', 'xlsx', 'pptx', 'woff', 'woff2', 'ttf', 'otf', 'dmg', 'exe', 'apk', 'sql', 'sqlite'
     ]);
     const TECH_CONSTANTS = new Set([
-      'UTF_8', 'UTF_16', 'ISO_8601', 'HTTP_2', 'HTTP_3', 'NODE_ENV', 'API_KEY', 'JSON_LD', 'BASE_64'
+      'UTF_8', 'UTF_16', 'UTF_32', 'ISO_8601', 'ISO_8859_1', 'RFC_3339',
+      'HTTP_2', 'HTTP_3', 'TLS_1_2', 'TLS_1_3', 'SHA_256', 'SHA_512', 'AES_256',
+      'NODE_ENV', 'API_KEY', 'JSON_LD', 'BASE_64'
     ]);
 
     // Require >=2 chars per segment so single-letter abbreviations (m.s.t, u.s.a) do not false-positive
@@ -106,8 +118,8 @@ export async function runIntegrityProbe(page, options = {}) {
 
     const PLACEHOLDER_PATTERNS = [
       /\{\{\s*[a-zA-Z0-9_.]+\s*\}\}/,
-      /\{[a-zA-Z_][a-zA-Z0-9_.]*\s*,\s*(?:plural|select|selectordinal|number|date|time)\b[^}]*\}/,
-      /\{[a-zA-Z_][a-zA-Z0-9_.]*\}/,
+      /\{(?:[a-zA-Z_][a-zA-Z0-9_.]*|\d+)\s*,\s*(?:plural|select|selectordinal|number|date|time)\b[^}]*\}/,
+      /\{(?:[a-zA-Z_][a-zA-Z0-9_.]*|\d+)\}/,
       /\$\{[a-zA-Z_][a-zA-Z0-9_.]*\}/,
       /(?<!\d)%(?:\d+\$)?(?:\([a-zA-Z0-9_]+\))?[sdf]\b/
     ];
@@ -132,12 +144,87 @@ export async function runIntegrityProbe(page, options = {}) {
     }
 
     function getSelector(el) {
+      if (!el || el.nodeType !== 1) return 'unknown';
       if (el.id) return `#${CSS.escape(el.id)}`;
-      const tag = el.tagName.toLowerCase();
-      const cls = typeof el.className === 'string' && el.className.trim()
-        ? '.' + el.className.trim().split(/\s+/).slice(0, 2).map((c) => CSS.escape(c)).join('.')
-        : '';
-      return `${tag}${cls}`;
+      const parts = [];
+      let cur = el;
+      while (cur && cur.nodeType === 1 && parts.length < 4) {
+        if (cur.id) {
+          parts.unshift(`#${CSS.escape(cur.id)}`);
+          break;
+        }
+        let part = cur.tagName.toLowerCase();
+        if (cur.classList && cur.classList.length > 0) {
+          const cls = Array.from(cur.classList)
+            .filter((c) => !c.startsWith('__llqa'))
+            .slice(0, 2)
+            .map((c) => `.${CSS.escape(c)}`)
+            .join('');
+          part += cls;
+        }
+        const parent = cur.parentElement;
+        if (parent) {
+          const sameTag = Array.from(parent.children).filter((s) => s.tagName === cur.tagName);
+          if (sameTag.length > 1) {
+            part += `:nth-of-type(${sameTag.indexOf(cur) + 1})`;
+          }
+        }
+        parts.unshift(part);
+        cur = parent;
+      }
+      return parts.join(' > ');
+    }
+
+    function isClippedSrOnly(style, rect) {
+      if (rect.width <= 1 || rect.height <= 1) return true;
+      if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') return true;
+      if (style.clipPath && /^inset\((50|100)%/.test(style.clipPath)) return true;
+      return false;
+    }
+
+    function composedParent(el) {
+      return el.assignedSlot || el.parentElement || el.getRootNode().host || null;
+    }
+
+    function isHiddenByClippingAncestor(el, rect) {
+      let cur = composedParent(el);
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const st = window.getComputedStyle(cur);
+        if (st.display === 'contents') {
+          cur = composedParent(cur);
+          continue;
+        }
+        const cr = cur.getBoundingClientRect();
+        if (isClippedSrOnly(st, cr)) return true;
+        const clipsX = ['hidden', 'clip'].includes(st.overflowX);
+        const clipsY = ['hidden', 'clip'].includes(st.overflowY);
+        if (clipsX && (cr.width <= 1 || rect.right <= cr.left + 1 || rect.left >= cr.right - 1)) {
+          return true;
+        }
+        if (clipsY && (cr.height <= 1 || rect.bottom <= cr.top + 1 || rect.top >= cr.bottom - 1)) {
+          return true;
+        }
+        cur = composedParent(cur);
+      }
+      return false;
+    }
+
+    function collectUnisolatedText(root) {
+      let out = '';
+      for (const node of root.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          out += node.textContent;
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          if (node instanceof SVGElement || node.matches('[aria-hidden="true"], script, style, noscript, template')) continue;
+          if (!node.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+          const childStyle = window.getComputedStyle(node);
+          if (childStyle.direction === 'rtl' || node.tagName === 'BDI') {
+            continue;
+          }
+          out += collectUnisolatedText(node);
+        }
+      }
+      return out;
     }
 
     function findLeakedKey(text) {
@@ -149,7 +236,7 @@ export async function runIntegrityProbe(page, options = {}) {
         const candidate = m[0];
         if (/^v?\d+\.\d+\.\d+$/i.test(candidate)) continue;
         const lastSegment = candidate.split('.').pop().toLowerCase();
-        if (COMMON_TLDS.has(lastSegment)) continue;
+        if (COMMON_TLDS.has(lastSegment) || COMMON_FILE_EXTENSIONS.has(lastSegment)) continue;
         return candidate;
       }
 
@@ -229,7 +316,9 @@ export async function runIntegrityProbe(page, options = {}) {
       inspectString(docTitle, document.head, 'title', { x: 0, y: 0, width: 0, height: 0 }, 'document.title');
     }
 
-    const docIsRtl = window.getComputedStyle(document.body || document.documentElement).direction === 'rtl';
+    const docIsRtl = document.body || document.documentElement
+      ? window.getComputedStyle(document.body || document.documentElement).direction === 'rtl'
+      : false;
 
     function collectAllElements(root, out = []) {
       for (const el of root.querySelectorAll('*')) {
@@ -239,58 +328,70 @@ export async function runIntegrityProbe(page, options = {}) {
       return out;
     }
 
-    const els = collectAllElements(document.body);
-    for (const el of els) {
-      if (el instanceof SVGElement || el.closest('svg, [aria-hidden="true"], template, code, pre, kbd, samp')) continue;
-      if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'OPTION', 'OPTGROUP'].includes(el.tagName)) continue;
-      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      const style = window.getComputedStyle(el);
-      if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') continue;
+    if (document.body) {
+      const els = collectAllElements(document.body);
+      for (const el of els) {
+        if (el instanceof SVGElement || el.closest('svg, [aria-hidden="true"], template, code, pre, kbd, samp')) continue;
+        const details = el.closest('details:not([open])');
+        if (details && !el.closest('summary')) continue;
+        if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'OPTION', 'OPTGROUP'].includes(el.tagName)) continue;
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const style = window.getComputedStyle(el);
 
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 1 || rect.height <= 1) continue;
-      if (rect.bottom + window.scrollY <= 0 || rect.right + window.scrollX <= 0) continue;
+        const rect = el.getBoundingClientRect();
+        if (isClippedSrOnly(style, rect)) continue;
+        if (rect.bottom + window.scrollY <= 0 || rect.right + window.scrollX <= 0) continue;
+        if (isHiddenByClippingAncestor(el, rect)) continue;
 
-      const selector = getSelector(el);
+        const selector = getSelector(el);
 
-      // Inspect direct text nodes
-      const directText = Array.from(el.childNodes)
-        .filter((n) => n.nodeType === Node.TEXT_NODE)
-        .map((n) => n.textContent.trim())
-        .join(' ')
-        .trim();
+        // Inspect direct text nodes
+        const directText = Array.from(el.childNodes)
+          .filter((n) => n.nodeType === Node.TEXT_NODE)
+          .map((n) => n.textContent.trim())
+          .join(' ')
+          .trim();
 
-      if (directText) {
-        inspectString(directText, el, selector, rect);
+        if (directText) {
+          inspectString(directText, el, selector, rect);
 
-        if (style.direction !== 'rtl' && startsWithRtlText(el.innerText || directText)) {
-          // On an already-RTL document, an inline RTL span inside an LTR citation is a minor bidi warning
-          const severity = docIsRtl && style.display === 'inline' ? 'warning' : 'critical';
-          issues.push({
-            probe: 'integrity',
-            code: 'MISSING_RTL_DIR',
-            severity,
-            selector,
-            textSample: directText.slice(0, 40),
-            message: `RTL script rendered in ${selector} without dir="rtl" (computed direction="${style.direction}").`,
-            recommendation: `Add dir="rtl" to ${selector} (or <html> for full RTL pages) and use CSS Logical Properties.`,
-            rect: {
-              x: Math.round(rect.x),
-              y: Math.round(rect.y),
-              width: Math.round(rect.width),
-              height: Math.round(rect.height)
-            }
-          });
+          const effectiveText = collectUnisolatedText(el).trim() || directText;
+          if (style.direction !== 'rtl' && startsWithRtlText(effectiveText)) {
+            // On an already-RTL document, an inline RTL span inside an LTR citation is a minor bidi warning
+            const severity = docIsRtl && style.display === 'inline' ? 'warning' : 'critical';
+            issues.push({
+              probe: 'integrity',
+              code: 'MISSING_RTL_DIR',
+              severity,
+              selector,
+              textSample: directText.slice(0, 40),
+              message: `RTL script rendered in ${selector} without dir="rtl" (computed direction="${style.direction}").`,
+              recommendation: `Add dir="rtl" to ${selector} (or <html> for full RTL pages) and use CSS Logical Properties.`,
+              rect: {
+                x: Math.round(rect.x),
+                y: Math.round(rect.y),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height)
+              }
+            });
+          }
         }
-      }
 
-      // Inspect input/textarea placeholders & aria-labels
-      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
-        const placeholder = (el.getAttribute('placeholder') || '').trim();
-        if (placeholder) inspectString(placeholder, el, selector, rect, 'placeholder');
+        // Inspect input/textarea placeholders, button-type input labels & aria-labels
+        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') {
+          const placeholder = (el.getAttribute('placeholder') || '').trim();
+          if (placeholder) inspectString(placeholder, el, selector, rect, 'placeholder');
+        }
+        if (el.tagName === 'INPUT') {
+          const inputType = (el.getAttribute('type') || 'text').toLowerCase();
+          if (['submit', 'button', 'reset'].includes(inputType)) {
+            const btnValue = (el.getAttribute('value') || '').trim();
+            if (btnValue) inspectString(btnValue, el, selector, rect, 'value');
+          }
+        }
+        const ariaLabel = (el.getAttribute('aria-label') || '').trim();
+        if (ariaLabel) inspectString(ariaLabel, el, selector, rect, 'aria-label');
       }
-      const ariaLabel = (el.getAttribute('aria-label') || '').trim();
-      if (ariaLabel) inspectString(ariaLabel, el, selector, rect, 'aria-label');
     }
 
     // Validate effective page direction, including CSS overrides of dir.

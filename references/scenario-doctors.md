@@ -42,13 +42,13 @@ Use HTTP(S) development or test URLs, stable IDs or data attributes, and test ac
 | `skipReason`, `manualReason` | Use one on a scenario with no operations to record a known exception or human verification requirement. |
 | `title`, `impact`, `origin`, `versions` | Optional context and reference versions carried into the report. |
 
-Only `browserLocale` and `browserTimeZone` configure the Chromium context. The report shows Chromium's observed values. Application language, market, currency, and other application settings need real steps or adapter operations and assertions. `uiLanguage` can also supply the URL's `{locale}` in path mode. The browser setting cannot set a backend time zone. Scenarios choose the environment to run in. The legacy `--locales` list does not expand their matrix.
+Only `browserLocale` and `browserTimeZone` configure the Chromium context. The report shows Chromium's observed values. Application language, market, currency, and other application settings need real steps or adapter operations and assertions. `uiLanguage` can also supply the URL's `{locale}` in path mode, falling back to `--locale` or the first `--locales` entry when omitted. The browser setting cannot set a backend time zone. Scenarios choose the environment to run in. The legacy `--locales` list does not expand their matrix.
 
 Use `fill`, `click`, `select`, `focus`, `blur`, or `press` with a CSS `selector`. Use `value` for `fill` and `select`, and `key` for `press`. Add `frame` to target a CSS selector inside an iframe. Use `goto` with a relative `path`, or `reload`. `{runId}` in a route, API path, or capture path expands to a random ID per run.
 
 Use `wait` with an observation and `expected` for a readiness condition. A readiness timeout is an execution error. An `assert` normally samples once. Set `waitFor: true` when a contract may take time to hold. If the runner can observe the result and it remains different, the assertion fails. A missing target or unreadable result produces an execution error. To expect an element to be absent, use `read: "count"` with expected `0`. An observed hidden node can use `read: "visible"`.
 
-An inconclusive `wait` stops subsequent actions. Earlier failed assertions remain in the report, and unresolved steps leave the scenario incomplete for required coverage. If the final observation fails to read, polling reports that error rather than treating a stale mismatch as the final result.
+An inconclusive `wait` stops subsequent actions. Earlier failed assertions remain in the report, and unresolved steps leave the scenario incomplete for required coverage. If the final observation fails to read, polling reports that error rather than treating a stale mismatch as the final result. An uncaught page script error during navigation or steps is recorded in `pageErrors` and prevents a passing or inconclusive scenario from succeeding (`execution_error`).
 
 | Source | Observation |
 | --- | --- |
@@ -115,7 +115,7 @@ Call it with `{ "op": "adapter", "name": "switchLanguage", "args": { "language":
 
 ## Read results and run in CI
 
-The report adds `schemaVersion: 2` and `scenarios` when a scenario doctor is selected. Existing summary, issue IDs, matrix rows, and IME fields retain their previous shape. `scenarios.coverage` lists planned and conclusively completed runs, with individual outcomes in `scenarios.results`. `not_configured`, `unsupported`, `manual_required`, `skipped`, and `needs_review` cannot satisfy required coverage. Failed assertions remain completed runs and follow the severity gate. A read or setup error exits `2`. A severity failure or missing required coverage exits `1`. `--fail-on none` applies only to severity.
+The report adds `schemaVersion: 2` and `scenarios` when a scenario doctor is selected or listed in `--require-coverage`. Existing summary, issue IDs, matrix rows, and IME fields retain their previous shape. `scenarios.coverage` lists planned and conclusively completed runs (including unselected required modules as `not_configured`), with individual outcomes in `scenarios.results`. `not_configured`, `unsupported`, `manual_required`, `skipped`, and `needs_review` cannot satisfy required coverage. Failed assertions remain completed runs and follow the severity gate. A read, setup, or uncaught page error exits `2`. A severity failure or missing required coverage exits `1`. `--fail-on none` applies only to severity.
 
 `gate.exitCode` is the applied command result. Page coverage is reported separately in `localeCoverage`. The report file is replaced atomically. If writing it fails, `--json` still emits the collected findings and an output error with exit code 2. Concurrent invocations using the same explicit `--out` path keep only the last completed write. Use distinct paths to retain both reports. Screenshot and crop filenames include a run ID to prevent accidental replacement.
 

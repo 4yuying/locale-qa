@@ -11,13 +11,17 @@ import { promisify } from 'node:util';
 const exec = promisify(execFile);
 const runner = fileURLToPath(new URL('./run-qa.js', import.meta.url));
 
-async function cli(args, env = process.env) {
+async function cliRaw(args, env = process.env) {
   try {
-    return { ...await exec(process.execPath, [runner, ...args, '--json'], { env }), code: 0 };
+    return { ...await exec(process.execPath, [runner, ...args], { env }), code: 0 };
   } catch (error) {
     if (!Number.isInteger(error.code)) throw error;
     return error;
   }
+}
+
+async function cli(args, env = process.env) {
+  return cliRaw([...args, '--json'], env);
 }
 
 async function fixture(t) {
@@ -43,6 +47,15 @@ async function fixture(t) {
           copy.id = 'ready';
         }, 1500);
       </script></html>`);
+      return;
+    }
+    if (url.pathname === '/multi-ready') {
+      response.end('<html lang="en"><body><div class="ready-card">Card 1</div><div class="ready-card">Card 2</div></body></html>');
+      return;
+    }
+    if (url.pathname.startsWith('/i18n/')) {
+      const pathLocale = url.pathname.split('/')[2] || 'en';
+      response.end(`<html lang="${pathLocale}"><body><p id="locale-marker">${pathLocale}</p></body></html>`);
       return;
     }
     if (url.pathname === '/crop') {
@@ -157,6 +170,10 @@ test('readiness selector waits for late translations and exposes invalid selecto
   assert.equal(ready.code, 0, ready.stderr || ready.stdout);
   assert.equal(JSON.parse(ready.stdout).localeCoverage.runs[0].probes.integrity, 'passed');
 
+  const multi = await cli(['--url', url + '/multi-ready', '--viewports', '800x600', '--wait-ms', '0', '--ready-selector', '.ready-card']);
+  assert.equal(multi.code, 0, multi.stderr || multi.stdout);
+  assert.equal(JSON.parse(multi.stdout).localeCoverage.runs[0].probes.integrity, 'passed');
+
   const invalid = await cli([...options, '--ready-selector', '[=']);
   const report = JSON.parse(invalid.stdout);
   assert.equal(invalid.code, 2);
@@ -206,4 +223,80 @@ test('the crop budget is stable across slow jobs and concurrent reports do not o
   assert.equal(new Set(cropPaths).size, 2);
   assert.equal((await fs.readdir(screenshots)).length, 4);
   for (const file of cropPaths) assert.ok((await fs.stat(file)).size > 0);
+});
+
+test('required coverage for unselected modules, path-mode scenarios, and actionable CLI errors stay consistent', async (t) => {
+  const { dir, url } = await fixture(t);
+
+  // --require-coverage on a module not included in --checks still appears as not_configured
+  const unselected = await cli([
+    '--checks', 'locale', '--url', url, '--viewports', '800x600', '--require-coverage', 'data', '--fail-on', 'none'
+  ]);
+  assert.equal(unselected.code, 1);
+  const unselectedReport = JSON.parse(unselected.stdout);
+  assert.equal(unselectedReport.gate.reason, 'missing_required_coverage');
+  assert.equal(unselectedReport.scenarios.coverage.data.status, 'not_configured');
+  assert.deepEqual(unselectedReport.scenarios.missingRequiredCoverage, ['data']);
+
+  // --locale-mode path with --locales expands {locale} for scenario doctors without explicit uiLanguage
+  const scenarioFile = path.join(dir, 'path-scenario.json');
+  await fs.writeFile(scenarioFile, JSON.stringify({
+    scenarios: [{
+      id: 'path-check',
+      module: 'journey',
+      steps: [{ op: 'assert', source: 'dom', selector: '#locale-marker', read: 'text', expected: 'en' }]
+    }]
+  }));
+  const pathMode = await cli([
+    '--checks', 'all', '--url', `${url}/i18n/{locale}`, '--locales', 'en,ja',
+    '--locale-mode', 'path', '--viewports', '800x600', '--scenario-config', scenarioFile
+  ]);
+  assert.equal(pathMode.code, 0, pathMode.stderr || pathMode.stdout);
+  const pathReport = JSON.parse(pathMode.stdout);
+  assert.equal(pathReport.scenarios.results[0].outcome, 'passed');
+  assert.match(pathReport.scenarios.results[0].url, /\/i18n\/en$/);
+
+  const missingPathLocale = await cli([
+    '--checks', 'journey', '--url', `${url}/i18n/{locale}`,
+    '--locale-mode', 'path', '--viewports', '800x600', '--scenario-config', scenarioFile
+  ]);
+  assert.equal(missingPathLocale.code, 2);
+  assert.match(missingPathLocale.stderr, /Path locale mode requires --locale or --locales/);
+
+  // Actionable first-time CLI errors
+  const noArgs = await cliRaw([]);
+  assert.equal(noArgs.code, 2);
+  assert.match(noArgs.stderr, /--casebook fixed/);
+  assert.match(noArgs.stderr, /--help/);
+
+  const badCasebookChecks = await cliRaw(['--casebook', 'fixed', '--checks', 'ime']);
+  assert.equal(badCasebookChecks.code, 2);
+  assert.match(badCasebookChecks.stderr, /--casebook provides .* scenarios/);
+
+  const unknownCase = await cliRaw(['--casebook', 'fixed', '--case', 'does-not-exist']);
+  assert.equal(unknownCase.code, 2);
+  assert.match(unknownCase.stderr, /Available cases \(\d+\):/);
+  assert.match(unknownCase.stderr, /raw-roundtrip/);
+
+  const conflictingLocales = await cliRaw(['--url', url, '--locale', 'en', '--locales', 'en,ja']);
+  assert.equal(conflictingLocales.code, 2);
+  assert.match(conflictingLocales.stderr, /Use either --locale or --locales/);
+
+  // Unreachable local server produces a compact single-line error with demo server hint
+  const deadServer = http.createServer();
+  await new Promise((resolve) => deadServer.listen(0, '127.0.0.1', resolve));
+  const deadPort = deadServer.address().port;
+  await new Promise((resolve) => deadServer.close(resolve));
+  const refused = await cli(['--url', `http://127.0.0.1:${deadPort}/broken.html`, '--viewports', '800x600']);
+  assert.equal(refused.code, 2);
+  const refusedReport = JSON.parse(refused.stdout);
+  assert.match(refusedReport.executionErrors[0].message, /ERR_CONNECTION_REFUSED/);
+  assert.match(refusedReport.executionErrors[0].message, /npm run serve:demo/);
+  assert.ok(!refusedReport.executionErrors[0].message.includes('\n'));
+
+  // Human-readable output surfaces scenario evidence source and expected vs observed values
+  const textCasebook = await cliRaw(['--casebook', 'broken', '--case', 'raw-roundtrip']);
+  assert.equal(textCasebook.code, 1);
+  assert.match(textCasebook.stdout, /Evidence: api_readback \(HTTP 200\)/);
+  assert.match(textCasebook.stdout, /Expected: .* \| Observed: /);
 });

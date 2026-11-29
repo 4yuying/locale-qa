@@ -1,3 +1,5 @@
+import { bounded } from '../evidence.js';
+
 const AX_PROPERTIES = new Set(['name', 'description', 'role', 'state', 'ignored']);
 const AX_STATES = new Set([
   'busy', 'checked', 'disabled', 'editable', 'expanded', 'focusable', 'focused', 'hidden',
@@ -32,30 +34,32 @@ function readState(node) {
   return state;
 }
 
-export async function readAccessibility(page, selector, property) {
+export async function readAccessibility(page, selector, property, timeout = 10000) {
   if (!AX_PROPERTIES.has(property)) {
     throw new Error(`Unsupported accessibility property "${property}".`);
   }
   if (page.context().browser()?.browserType().name() !== 'chromium') {
     throw new UnsupportedAccessibilityError('Computed accessibility evidence requires Chromium CDP.');
   }
-  const session = await page.context().newCDPSession(page);
+  const session = await bounded(page.context().newCDPSession(page), 'Accessibility CDP session', timeout);
   try {
-    const { root } = await session.send('DOM.getDocument', { depth: 0 });
-    const { nodeIds } = await session.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
-    if (nodeIds.length !== 1) {
-      throw new Error(`Accessibility selector "${selector}" matched ${nodeIds.length} elements. Expected one in the main document.`);
-    }
-    const { node: dom } = await session.send('DOM.describeNode', { nodeId: nodeIds[0] });
-    const { nodes } = await session.send('Accessibility.getPartialAXTree', {
-      backendNodeId: dom.backendNodeId,
-      fetchRelatives: false
-    });
-    const node = nodes.find(({ backendDOMNodeId }) => backendDOMNodeId === dom.backendNodeId);
-    if (!node) throw new Error(`Chromium returned no accessibility node for "${selector}".`);
-    if (property === 'ignored') return node.ignored;
-    if (property === 'state') return readState(node);
-    return node.ignored ? null : node[property]?.value ?? '';
+    return await bounded((async () => {
+      const { root } = await session.send('DOM.getDocument', { depth: 0 });
+      const { nodeIds } = await session.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
+      if (nodeIds.length !== 1) {
+        throw new Error(`Accessibility selector "${selector}" matched ${nodeIds.length} elements. Expected one in the main document.`);
+      }
+      const { node: dom } = await session.send('DOM.describeNode', { nodeId: nodeIds[0] });
+      const { nodes } = await session.send('Accessibility.getPartialAXTree', {
+        backendNodeId: dom.backendNodeId,
+        fetchRelatives: false
+      });
+      const node = nodes.find(({ backendDOMNodeId }) => backendDOMNodeId === dom.backendNodeId);
+      if (!node) throw new Error(`Chromium returned no accessibility node for "${selector}".`);
+      if (property === 'ignored') return node.ignored;
+      if (property === 'state') return readState(node);
+      return node.ignored ? null : node[property]?.value ?? '';
+    })(), 'Accessibility query', timeout);
   } catch (error) {
     if (/Accessibility\.getPartialAXTree.*(?:not found|not supported|wasn't found)/i.test(error.message)) {
       throw new UnsupportedAccessibilityError('Computed accessibility evidence is unavailable on this Chromium connection.');

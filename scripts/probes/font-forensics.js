@@ -26,6 +26,9 @@ const LEGACY_CJK_SERIF_PATTERNS = [
 ];
 
 const SANS_WHITELIST_RE = /sans|gothic|hei|pingfang|meiryo|jhenghei|yahei|malgun|yu\s*gothic|hiragino\s*kaku/i;
+const EDITORIAL_SERIF_RE = /\b(serif|georgia|garamond|baskerville|palatino|cambria|didot|bodoni|caslon|merriweather|playfair|lora|crimson|charter|hoefler|cochin|iowan|rockwell|book\s*antiqua)\b/i;
+const GENERIC_SANS_KEYWORDS = new Set(['sans-serif', 'system-ui', '-apple-system', 'blinkmacsystemfont', 'ui-sans-serif']);
+const GENERIC_SERIF_KEYWORDS = new Set(['serif', 'ui-serif']);
 const MISSING_GLYPH_RE = /lastresort|tofu|notdef|adobe\s*blank/i;
 
 const ZH_HANT_RE = /^zh-(hant|tw|hk|mo)(-|$)/i;
@@ -42,15 +45,23 @@ function isLocaleCompatible(htmlLang, expectedLocale) {
   return normHtml.split('-')[0] === normExp.split('-')[0];
 }
 
+function isSerifFamilyName(family) {
+  if (!family || SANS_WHITELIST_RE.test(family)) return false;
+  return LEGACY_CJK_SERIF_PATTERNS.some((re) => re.test(family)) || EDITORIAL_SERIF_RE.test(family);
+}
+
 function isSansIntent(computedFontFamily) {
-  const lower = (computedFontFamily || '').toLowerCase();
-  if (!lower) return false;
-  if (/\bmono(space)?\b/.test(lower)) return false;
-  // Strip "sans-serif" before checking for explicit generic "serif"
-  const withoutSansSerif = lower.replace(/sans-serif/g, '');
-  if (/\bserif\b/.test(withoutSansSerif) && !lower.includes('sans-serif')) {
-    return false;
-  }
+  const tokens = (computedFontFamily || '')
+    .split(',')
+    .map((part) => part.trim().replace(/^["']|["']$/g, '').toLowerCase())
+    .filter(Boolean);
+  if (tokens.length === 0) return false;
+  if (tokens.some((token) => /\bmono(space)?\b/.test(token))) return false;
+  if (tokens.some((token) => GENERIC_SANS_KEYWORDS.has(token))) return true;
+  if (tokens.some((token) => GENERIC_SERIF_KEYWORDS.has(token))) return false;
+  // Without an explicit generic fallback, honor an intentional serif primary family
+  // (e.g. "Songti TC", "Georgia") while still catching mixed sans-first stacks ("Inter", "Songti TC").
+  if (isSerifFamilyName(tokens[0])) return false;
   return true;
 }
 
@@ -67,28 +78,35 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
 
   // 1. Check <html lang> attribute
   const langInfo = await page.evaluate(() => ({
-    htmlLang: (document.documentElement.getAttribute('lang') || '').trim()
+    htmlLang: (document.documentElement?.getAttribute('lang') || '').trim(),
+    isHtml: !/^(application|text)\/xml$/i.test(document.contentType || '') &&
+      document.documentElement?.tagName?.toLowerCase() === 'html',
+    hasBody: Boolean(document.body)
   }));
 
-  if (!langInfo.htmlLang) {
-    issues.push({
-      probe: 'font-forensics',
-      code: 'MISSING_HTML_LANG',
-      severity: 'critical',
-      selector: 'html',
-      message: 'Document is missing <html lang="..."> attribute, which breaks CJK glyph selection and screen readers.',
-      recommendation: `Set <html lang="${expectedLocale || 'en'}"> dynamically on locale switch.`
-    });
-  } else if (expectedLocale && !isLocaleCompatible(langInfo.htmlLang, expectedLocale)) {
-    issues.push({
-      probe: 'font-forensics',
-      code: 'MISMATCHED_HTML_LANG',
-      severity: isCjkLocale ? 'critical' : 'warning',
-      selector: 'html',
-      message: `<html lang="${langInfo.htmlLang}"> does not match expected locale "${expectedLocale}".`,
-      recommendation: `Update <html lang="${expectedLocale}"> so browsers select the right Han glyph variants and line-breaking rules.`
-    });
+  if (langInfo.isHtml !== false) {
+    if (!langInfo.htmlLang) {
+      issues.push({
+        probe: 'font-forensics',
+        code: 'MISSING_HTML_LANG',
+        severity: 'critical',
+        selector: 'html',
+        message: 'Document is missing <html lang="..."> attribute, which breaks CJK glyph selection and screen readers.',
+        recommendation: `Set <html lang="${expectedLocale || 'en'}"> dynamically on locale switch.`
+      });
+    } else if (expectedLocale && !isLocaleCompatible(langInfo.htmlLang, expectedLocale)) {
+      issues.push({
+        probe: 'font-forensics',
+        code: 'MISMATCHED_HTML_LANG',
+        severity: isCjkLocale ? 'critical' : 'warning',
+        selector: 'html',
+        message: `<html lang="${langInfo.htmlLang}"> does not match expected locale "${expectedLocale}".`,
+        recommendation: `Update <html lang="${expectedLocale}"> so browsers select the right Han glyph variants and line-breaking rules.`
+      });
+    }
   }
+
+  if (langInfo.hasBody === false) return issues;
 
   // 2. CDP platform font inspection on all visible direct-text nodes
   const cdp = await page.context().newCDPSession(page);
@@ -99,21 +117,94 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
     await cdp.send('CSS.enable');
     markingStarted = true;
     const tagged = await page.evaluate(({ limit, marker }) => {
+      if (!document.body) return [];
+
+      function buildSelector(el) {
+        if (!el || el.nodeType !== 1) return 'unknown';
+        if (el.id) return `#${CSS.escape(el.id)}`;
+        const parts = [];
+        let cur = el;
+        while (cur && cur.nodeType === 1 && parts.length < 4) {
+          if (cur.id) {
+            parts.unshift(`#${CSS.escape(cur.id)}`);
+            break;
+          }
+          let part = cur.tagName.toLowerCase();
+          if (cur.classList && cur.classList.length > 0) {
+            const cls = Array.from(cur.classList)
+              .filter((c) => !c.startsWith('__llqa'))
+              .slice(0, 2)
+              .map((c) => `.${CSS.escape(c)}`)
+              .join('');
+            part += cls;
+          }
+          const parent = cur.parentElement;
+          if (parent) {
+            const sameTag = Array.from(parent.children).filter((s) => s.tagName === cur.tagName);
+            if (sameTag.length > 1) {
+              part += `:nth-of-type(${sameTag.indexOf(cur) + 1})`;
+            }
+          }
+          parts.unshift(part);
+          cur = parent;
+        }
+        return parts.join(' > ');
+      }
+
+      function isClippedSrOnly(style, rect) {
+        if (rect.width <= 1 || rect.height <= 1) return true;
+        if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') return true;
+        if (style.clipPath && /^inset\((50|100)%/.test(style.clipPath)) return true;
+        return false;
+      }
+
+      function composedParent(el) {
+        return el.assignedSlot || el.parentElement || el.getRootNode().host || null;
+      }
+
+      function isHiddenByClippingAncestor(el, rect) {
+        let cur = composedParent(el);
+        while (cur && cur !== document.body && cur !== document.documentElement) {
+          const st = window.getComputedStyle(cur);
+          if (st.display === 'contents') {
+            cur = composedParent(cur);
+            continue;
+          }
+          const cr = cur.getBoundingClientRect();
+          if (isClippedSrOnly(st, cr)) return true;
+          const clipsX = ['hidden', 'clip'].includes(st.overflowX);
+          const clipsY = ['hidden', 'clip'].includes(st.overflowY);
+          if (clipsX && (cr.width <= 1 || rect.right <= cr.left + 1 || rect.left >= cr.right - 1)) {
+            return true;
+          }
+          if (clipsY && (cr.height <= 1 || rect.bottom <= cr.top + 1 || rect.top >= cr.bottom - 1)) {
+            return true;
+          }
+          cur = composedParent(cur);
+        }
+        return false;
+      }
+
       const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
       const NON_ASCII = /[^\x00-\x7F]/;
-      const cjkItems = [];
-      const nonAsciiItems = [];
-      const asciiItems = [];
+      const cjkPrimary = [];
+      const cjkExtra = [];
+      const nonAsciiPrimary = [];
+      const nonAsciiExtra = [];
+      const asciiPrimary = [];
+      const asciiExtra = [];
+      const seenStacks = { cjk: new Set(), nonAscii: new Set(), ascii: new Set() };
       const els = document.querySelectorAll('body *');
 
       for (const el of els) {
         if (el instanceof SVGElement || el.closest('svg') || el.closest('[aria-hidden="true"], template, code, pre')) continue;
+        const details = el.closest('details:not([open])');
+        if (details && !el.closest('summary')) continue;
         const tag = el.tagName.toLowerCase();
         if (['script', 'style', 'noscript', 'option', 'optgroup'].includes(tag)) continue;
 
         if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const style = window.getComputedStyle(el);
-        if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') continue;
 
         const directText = Array.from(el.childNodes)
           .filter((n) => n.nodeType === Node.TEXT_NODE)
@@ -123,21 +214,22 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
 
         const rect = el.getBoundingClientRect();
         if (rect.width < 2 || rect.height < 2) continue;
+        if (isClippedSrOnly(style, rect)) continue;
         if (rect.bottom + window.scrollY <= 0 || rect.right + window.scrollX <= 0) continue;
+        if (isHiddenByClippingAncestor(el, rect)) continue;
 
         const hasCJK = CJK.test(directText);
         const hasNonAscii = !hasCJK && NON_ASCII.test(directText);
-        if (hasCJK && cjkItems.length >= limit) continue;
-        if (hasNonAscii && nonAsciiItems.length >= limit) continue;
-        if (!hasCJK && !hasNonAscii && asciiItems.length >= limit) continue;
+        const bucket = hasCJK ? 'cjk' : hasNonAscii ? 'nonAscii' : 'ascii';
+        const isNewStack = !seenStacks[bucket].has(style.fontFamily);
+        const primaryList = hasCJK ? cjkPrimary : hasNonAscii ? nonAsciiPrimary : asciiPrimary;
+        const extraList = hasCJK ? cjkExtra : hasNonAscii ? nonAsciiExtra : asciiExtra;
 
-        const selector = el.id
-          ? `#${CSS.escape(el.id)}`
-          : `${tag}${el.className && typeof el.className === 'string' && el.className.trim() ? '.' + CSS.escape(el.className.trim().split(/\s+/)[0]) : ''}`;
+        if (!isNewStack && primaryList.length + extraList.length >= limit) continue;
 
         const entry = {
           el,
-          selector,
+          selector: buildSelector(el),
           fontFamily: style.fontFamily,
           hasCJK,
           textSample: directText.slice(0, 40),
@@ -150,18 +242,27 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
           }
         };
 
-        if (hasCJK) cjkItems.push(entry);
-        else if (hasNonAscii) nonAsciiItems.push(entry);
-        else asciiItems.push(entry);
-
-        if (cjkItems.length >= limit) break;
+        if (isNewStack) {
+          seenStacks[bucket].add(style.fontFamily);
+          primaryList.push(entry);
+        } else {
+          extraList.push(entry);
+        }
       }
+
+      // Prioritize distinct CJK & non-ASCII font stacks before repeats so large homogeneous lists never starve rare stacks
+      const selected = [
+        ...cjkPrimary, ...nonAsciiPrimary, ...cjkExtra, ...nonAsciiExtra, ...asciiPrimary, ...asciiExtra
+      ].slice(0, limit);
+      if (selected.length === 0) return [];
 
       // Cross-platform Canvas .notdef tofu detection (works on Linux, Windows & macOS)
       const canvas = document.createElement('canvas');
       canvas.width = 32;
       canvas.height = 32;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const ctx = typeof canvas.getContext === 'function'
+        ? canvas.getContext('2d', { willReadFrequently: true })
+        : null;
       const notdefCache = new Map();
 
       function glyphSig(ch, fontStr) {
@@ -207,8 +308,6 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
         return null;
       }
 
-      // Prioritize CJK -> non-ASCII -> pure ASCII so English UI never starves CJK or missing-glyph forensics
-      const selected = [...cjkItems, ...nonAsciiItems, ...asciiItems].slice(0, limit);
       return selected.map((entry, idx) => {
         const id = `qa-font-${idx}`;
         entry.el.setAttribute(marker, id);
@@ -223,6 +322,8 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
         };
       });
     }, { limit: maxNodes, marker });
+
+    if (tagged.length === 0) return issues;
 
     const { root } = await cdp.send('DOM.getDocument', { depth: 1 });
     const reportedSelectors = new Set();

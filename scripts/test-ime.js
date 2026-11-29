@@ -385,3 +385,39 @@ test('a page exception during navigation cannot count as a passing IME scenario'
   assert.deepEqual(report.ime.results[0].pageErrors, [{ phase: 'navigation', message: 'Startup fixture failed' }]);
   assert.deepEqual(report.ime.missingRequiredCoverage, ['synthetic']);
 });
+
+test('IME scenario route containing {locale} requires --locale or --locales and resolves when provided', async (t) => {
+  const server = http.createServer((request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1');
+    if (url.pathname === '/ja/chat') {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><html lang="ja"><body><input id="target"></body></html>');
+      return;
+    }
+    response.writeHead(404).end('Not found');
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  const configPath = path.join(temp, 'locale-route.json');
+  await fs.writeFile(configPath, JSON.stringify({
+    scenarios: [scenario('target', { route: '/{locale}/chat' })],
+    requiredCoverage: ['synthetic']
+  }));
+
+  const missingLocale = await runCli(['--checks', 'ime', '--ime-config', configPath, '--url', baseUrl, '--viewports', '640x480']);
+  assert.equal(missingLocale.code, 2);
+  assert.match(missingLocale.stderr, /route contains "\{locale\}" and requires --locale or --locales/);
+
+  const withLocale = await runCli([
+    '--checks', 'ime', '--ime-config', configPath, '--url', baseUrl,
+    '--locale', 'ja', '--viewports', '640x480', '--json'
+  ]);
+  assert.equal(withLocale.code, 0, withLocale.stderr || withLocale.stdout);
+  const report = JSON.parse(withLocale.stdout);
+  assert.equal(report.ime.results[0].outcome, 'passed');
+  assert.match(report.ime.results[0].environment.url, /\/ja\/chat$/);
+});
