@@ -72,6 +72,7 @@ async function validateObservation(step, label, module, captures) {
   if (source === 'api') {
     relative(step.path, `${label}.path`);
     check(step.read === 'status' || step.field?.length > 0, `${label} API observations require an explicit field or read:status.`);
+    check(step.read !== 'status' || step.field === undefined, `${label} cannot read an API status and a JSON field in the same step.`);
   }
   if (source === 'request') {
     check(captures.has(step.name), `${label}.name must refer to an earlier request capture.`);

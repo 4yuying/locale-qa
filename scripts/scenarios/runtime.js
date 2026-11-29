@@ -47,12 +47,12 @@ function isUnsupported(error) {
   return ['AX_UNSUPPORTED', 'SCENARIO_UNSUPPORTED'].includes(error?.code);
 }
 
-async function bound(promise, ms) {
+async function bound(promise, ms, timeoutMessage = `Operation timed out after ${ms} ms.`) {
   const abort = new AbortController();
   try {
     return await Promise.race([promise, delay(ms, undefined, { signal: abort.signal }).then(() => {
       abort.abort();
-      throw new Error(`Operation timed out after ${ms} ms.`);
+      throw new Error(timeoutMessage);
     })]);
   } finally {
     abort.abort();
@@ -85,7 +85,13 @@ async function inspectDom(page, step, timeout) {
     }
     if (read === 'focused') return node === node.getRootNode().activeElement;
     if (read === 'required') return node.required === true || node.getAttribute('aria-required') === 'true';
-    if (read === 'lang') return node.closest('[lang]')?.getAttribute('lang') ?? null;
+    if (read === 'lang') {
+      for (let element = node; element; element = element.parentElement ?? element.getRootNode().host) {
+        const language = element.getAttributeNS('http://www.w3.org/XML/1998/namespace', 'lang') ?? element.getAttribute('lang');
+        if (language !== null) return language;
+      }
+      return null;
+    }
     if (read === 'json') return JSON.parse(node.textContent);
     return (node.innerText ?? node.textContent).trim();
   }, step.read, { timeout });
@@ -100,17 +106,20 @@ function requestBody(request) {
 }
 
 async function adapterCall(state, step, timeout) {
+  const deadline = performance.now() + timeout;
   const adapter = await bound(import(state.adapter), timeout);
   if (!adapter.default || !Object.hasOwn(adapter.default, step.name) || typeof adapter.default[step.name] !== 'function') {
     throw new Error(`Adapter does not export the configured operation "${step.name}".`);
   }
+  const remaining = Math.ceil(deadline - performance.now());
+  if (remaining <= 0) throw new Error(`Adapter did not load before the ${timeout} ms step deadline.`);
   const abort = new AbortController();
   const { page, context, environment, baseURL, runId } = state;
   try {
     return await bound(Promise.resolve(adapter.default[step.name](
       { page, context, environment, baseURL, runId, signal: abort.signal },
       step.args
-    )), timeout);
+    )), remaining);
   } finally {
     abort.abort();
   }
@@ -155,10 +164,30 @@ async function act(state, step, timeout) {
   if (!step.capture) return perform(state, step, timeout);
   const { method, path, name } = step.capture;
   const url = urlFor(state.baseURL, path, state.runId);
-  const pending = state.page.waitForRequest((request) => request.method() === method && request.url() === url, { timeout });
-  const [request, operation] = await Promise.all([pending, perform(state, step, timeout)]);
-  state.payloads.set(name, { request, method });
-  return operation;
+  const deadline = performance.now() + timeout;
+  let captured;
+  let resolveCapture;
+  const pending = new Promise((resolve) => { resolveCapture = resolve; });
+  const record = (request) => {
+    if (!captured && performance.now() <= deadline && request.method() === method && request.url() === url) {
+      captured = request;
+      resolveCapture();
+    }
+  };
+  state.page.on('request', record);
+  try {
+    const operation = await perform(state, step, timeout);
+    if (!captured) {
+      const remaining = Math.ceil(deadline - performance.now());
+      const message = `No ${method} request matched capture "${name}" before the ${timeout} ms step deadline.`;
+      if (remaining <= 0) throw new Error(message);
+      await bound(pending, remaining, message);
+    }
+    state.payloads.set(name, { request: captured, method });
+    return operation;
+  } finally {
+    state.page.off('request', record);
+  }
 }
 
 async function observe(state, step, timeout) {
@@ -221,27 +250,36 @@ async function compare(module, actual, step) {
 
 async function checkStep(state, step, timeout) {
   const poll = step.waitFor || step.op === 'wait';
-  const deadline = Date.now() + timeout;
+  const deadline = performance.now() + timeout;
+  const pollInterval = Math.min(40, Math.floor(timeout / 4));
   let observation;
+  let readError;
   do {
-    const remaining = Math.max(1, deadline - Date.now());
+    const remaining = Math.max(1, Math.ceil(deadline - performance.now()));
+    if ((observation || readError) && remaining < pollInterval) break;
     try {
       const { value, evidence } = await bound(observe(state, step, remaining), remaining);
       const comparison = await compare(state.module, value, step);
       observation = {
         outcome: comparison.outcome ?? (comparison.passed ? 'passed' : 'failed'),
-        detail: comparison.detail,
+        detail: step.redact ? 'Comparison details were redacted.' : comparison.detail,
         actual: step.redact ? '[redacted]' : safeValue(value),
         expected: step.redact ? '[redacted]' : safeValue(step.expected),
         evidence
       };
+      readError = undefined;
       if (observation.outcome !== 'failed' || !poll) return observation;
     } catch (error) {
       if (!poll || isUnsupported(error)) throw error;
-      if (Date.now() >= deadline && !observation) throw error;
+      readError = { cause: error };
     }
-    if (Date.now() < deadline) await delay(Math.min(40, deadline - Date.now()));
-  } while (Date.now() < deadline);
+    const untilDeadline = Math.ceil(deadline - performance.now());
+    // Reserve a polling interval for the next read. A last-millisecond retry
+    // would replace a usable response or error with a timeout of our own making.
+    if (untilDeadline <= pollInterval) break;
+    await delay(Math.min(pollInterval, untilDeadline - pollInterval));
+  } while (performance.now() < deadline);
+  if (readError) throw readError.cause;
   if (step.op === 'wait' || !observation) {
     throw Object.assign(new Error('The configured observation did not become ready before the timeout.'), { observation });
   }
@@ -303,8 +341,14 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
         const observedUiLanguage = await state.page.locator('html').getAttribute('lang', { timeout: 250 }).catch(() => null);
         const row = { ...current, ...observed, observedUiLanguage, rule: step.rule, recommendation: step.recommendation };
         result.steps.push(row);
-        if (row.outcome === 'failed') outcome = 'failed';
-        else if (row.outcome === 'needs_review' && outcome === 'passed') outcome = 'needs_review';
+        if (row.outcome === 'failed' && outcome === 'passed') outcome = 'failed';
+        if (row.outcome === 'needs_review') {
+          outcome = 'needs_review';
+          if (step.op === 'wait') {
+            result.reason = row.detail;
+            break;
+          }
+        }
         if (row.outcome === 'failed' && captureEvidence && !result.screenshot && scenario.evidence !== 'none') {
           try {
             const screenshot = await captureEvidence(state.page, step.selector ? browserLocator(state.page, step) : null, row, result, scenario);

@@ -191,18 +191,34 @@ export async function runImeBrowserJob({ browser, browserError, openContext, job
     if (browserError) throw browserError;
     const context = await openContext(browser, { activeLocale, vp }, environment.url);
     try {
-      const page = await context.newPage();
-      const response = await page.goto(environment.url, { waitUntil: 'load', timeout: scenario.timeoutMs });
-      if (response && response.status() >= 400) {
-        throw new Error(`IME test route returned HTTP ${response.status()}.`);
-      }
-      if (new URL(page.url()).origin !== new URL(environment.url).origin) {
-        throw new Error('IME test page redirected away from the configured test origin.');
-      }
       const { runImeScenario } = await import('./probes/ime-runtime.js');
+      const page = await context.newPage();
+      const pageErrors = [];
+      const onLoadError = (error) => {
+        if (pageErrors.length < 5) pageErrors.push({ phase: 'navigation', message: error.message });
+      };
+      page.on('pageerror', onLoadError);
+      try {
+        const response = await page.goto(environment.url, { waitUntil: 'load', timeout: scenario.timeoutMs });
+        if (response && response.status() >= 400) {
+          throw new Error(`IME test route returned HTTP ${response.status()}.`);
+        }
+        if (new URL(page.url()).origin !== new URL(environment.url).origin) {
+          throw new Error('IME test page redirected away from the configured test origin.');
+        }
+      } finally {
+        page.off('pageerror', onLoadError);
+      }
+      if (pageErrors.length) {
+        return {
+          ...base, outcome: 'execution-error', pageErrors,
+          reason: `The page threw during navigation: ${pageErrors[0].message}`
+        };
+      }
       const result = { ...base, ...await runImeScenario(page, scenario) };
       if (options.screenshotDir && result.outcome === 'failed') {
-        const filename = `ime-${index + 1}-${scenario.id}-${vp.label}.png`;
+        const suffix = options.runId ? `-${options.runId}` : '';
+        const filename = `ime-${index + 1}-${scenario.id}-${vp.label}${suffix}.png`;
         const screenshotPath = path.join(options.screenshotDir, filename);
         try {
           await page.screenshot({ ...screenshotOptions(page, scenario.timeoutMs), path: screenshotPath, fullPage: true });
