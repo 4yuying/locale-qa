@@ -2,3 +2,5 @@ node_modules/
 qa-report*.json
 qa-shots/
 .DS_Store
+# Local media production studio and raw originals (kept out of runtime clones)
+marketing/

@@ -12,6 +12,10 @@ npm run test:scenarios
 
 The first and fourth commands should exit `0`. The second and third intentionally demonstrate failures and should exit `1`. With `--casebook`, the runner starts a fresh loopback demo server and uses one representative viewport by default. Override that with `--viewports` to exercise a narrower layout. The same scenario and independent expected values drive both variants. Fixture code uses the variant to reproduce the behavior. Assertions observe rendered values, the accessibility tree, outgoing payloads, and values returned by the local API.
 
+![Looping animation of Locale QA's raw-roundtrip Unicode casebook showing mixed-script text with 𠮷 and 👩🏽‍💻 returning HTTP 200 on save, losing both characters on API read-back after reload (UNICODE_TEXT_ROUNDTRIP, exit 1), and passing intact in the fixed variant (exit 0)](./images/locale-qa-unicode-roundtrip.gif)
+
+*Visual walkthrough of `raw-roundtrip` (`broken` exit `1` vs. `fixed` exit `0`). See the [Visual Showcase](./showcase.md) for additional screenshots, diagrams, and tutorial videos.*
+
 ## Cases
 
 | Module | ID | Assertion or user impact |

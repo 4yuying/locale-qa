@@ -1,30 +1,40 @@
 # Locale QA
 
+[![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
+
 **開発者とコーディングエージェントのための多言語 Web テスト。**
 
 *言語を切り替えたときのアプリの動作をテスト。*
 
-Locale QA は、言語や地域の設定によって、Web アプリの表示、入力、データ保存、ユーザー操作がどう変わるかを検証します。Playwright と Chromium でテストを繰り返し実行し、不具合の調査と修正後の確認に使えるレポートを生成します。
+Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使ったローカル CLI テストツールです。言語や地域設定による表示、入力、データ保存、ユーザー操作、アクセシビリティの変化を検証し、不具合の調査と修正後の再確認に使える JSON レポートと任意の切り抜き画像を生成します。
 
 [English](./README.md) · [繁體中文](./README.zh-TW.md) · [한국어](./README.ko.md)
 
-既存のインストールやスクリプトとの互換性のため、npm パッケージ名、CLI 名、スキル ID は `locale-layout-qa` のままです。
+既存のインストールやスクリプトとの互換性のため、npm パッケージ名、CLI 名、スキル ID は `locale-layout-qa` のままです。Node.js 22 以降が必要です。
+
+[![Locale QA カバーバナー：キャッチコピーと、ドイツ語ボタンの切り詰めを示す赤枠切り抜き（TEXT_TRUNCATED +108px, exit 1）および開発者修正後の検証通過画面（0 critical, exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+
+> **42 秒の製品紹介動画：** [MP4 を開く／ダウンロード](./references/media/locale-qa-intro.mp4)（`1280×720`）· 字幕：[English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [ビジュアルショーケースと素材一覧](./references/showcase.md)
+
+---
 
 ## 再現できる不具合
 
-- ドイツ語に翻訳したボタンのラベルが途中で切れる。
-- IME の変換候補を Enter で確定しただけで、メッセージが送信される。
-- ロケールに応じて表示された金額を編集・保存・再読み込みすると、値が変わる。
-- 国を変更すると必須の住所欄が隠れたり、言語を切り替えてもアクセシブルな名前が更新されなかったりする。
-- API に送信した文字列が、保存後の読み戻しで「𠮷」や結合した絵文字の一部を失う。
+- ドイツ語に翻訳したボタンのラベルが途中で切れ（`TEXT_TRUNCATED`、+108px）、要素の重なり・翻訳キー露出・意図しない CJK 明朝体フォールバック・RTL 指定漏れが同時に発生する。[レイアウトデモ](./demo/broken.html)
+- 合成 IME シナリオで、変換候補を Enter で確定しただけでメッセージが送信される。[IME レポート例](./references/ime-example-report.json)
+- ロケール形式で表示された金額を編集・保存・再読み込みすると値が変わる。[不具合事例集](./references/locale-bug-casebook.md#cases)
+- 国を切り替えると必須の住所欄が隠れたり、言語切り替え後もアクセシブルな名前が古い言語のまま残ったりする。[不具合事例集](./references/locale-bug-casebook.md#cases)
+- API が保存時に HTTP 200 を返しても、`api_readback` で「𠮷」や結合絵文字（`👩🏽‍💻`）の一部が失われる。[不具合事例集](./references/locale-bug-casebook.md#cases)
 
-![ドイツ語のラベルが途中で切れたボタンを示す、実際のテスト結果の切り抜き](./references/images/truncated-german-button.png)
+![Locale QA の動作ループ：broken.html でドイツ語ボタンの切り詰めと 24px 切り抜き・pixelBudget JSON を検出（exit 1）し、開発者またはエージェントによる CSS 修正後に fixed.html で 0 critical（exit 0）を確認する様子](./references/images/locale-qa-layout-evidence.gif)
 
-このデモでは `TEXT_TRUNCATED` が報告され、該当するボタンを特定できます。
+*Locale QA は構造化された証拠の報告と再検証のみを行い、ソースコードを自動変更しません。上の修正は開発者またはコーディングエージェントが適用したものです。*
+
+---
 
 ## クイックスタート
 
-Node.js 22 以降を使用してください。リポジトリのルートで依存関係と Chromium をインストールし、デモサーバーを起動します。
+Node.js 22 以降を使用し、リポジトリのルートで依存関係と Chromium をインストールしてデモサーバーを起動します。
 
 ```bash
 npm ci
@@ -32,66 +42,96 @@ npx playwright install chromium
 npm run serve:demo
 ```
 
-4173 番ポートが使用中の場合は、たとえば `PORT=4174 npm run serve:demo` で空いているポートを選び、表示された URL を使ってください。
+4173 番ポートが使用中の場合は、`PORT=4174 npm run serve:demo` のように空きポートを指定し、表示された URL を使ってください。
 
-サーバーを起動したまま、別のターミナルで実行します。
+サーバーを起動したまま、別のターミナルで最初のチェックを実行します。
 
 ```bash
 npm run qa -- --url http://127.0.0.1:4173/broken.html \
-  --viewports 1280x800 --out qa-report.json
+  --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
 ```
 
-デモには意図的に不具合を入れてあります。終了コードは `1` になり、ターミナルに概要が表示され、リポジトリのルートに `qa-report.json` が出力されます。自分のサイトを調べるには、`--url` を開発環境やテスト環境のページに変更してください。`--crop-dir qa-shots` を追加すると、対応する指摘箇所の画像を保存できます。
+`broken.html` には意図的な不具合が含まれており、**終了コード `1`**（正常に検出された証拠）・`7 critical, 0 warning(s)`・`qa-shots/` への 6 枚の切り抜き画像・`qa-report.json` が出力されます。
 
-## チェック項目
+同じ画面サイズで修正版デモを再実行し、通過（**終了コード `0`**）を確認します。
 
-| 分野 | 検出・検証の例 |
+```bash
+npm run qa -- --url http://127.0.0.1:4173/fixed.html \
+  --viewports 1280x800 --out qa-report-fixed.json
+```
+
+自分のアプリを調べるには、`--url` を開発・テスト環境の URL に置き換えてください。翻訳を非同期に読み込むページでは `--ready-selector '#app-ready'` を指定できます（最初の表示一致を最大 10 秒待機）。
+
+---
+
+## チェック項目と検証範囲
+
+| 分野 | 検出・検証の例 | 実行方法 |
+| --- | --- | --- |
+| レイアウトとフォント | はみ出し、文字の切り詰め、要素の重なり、`<html lang>`、意図しない CJK 明朝体フォールバック、欠落グリフ | URL のみ（`--url`） |
+| 翻訳の整合性 | テキスト・placeholder・ボタン型 `<input value>`・`aria-label` のキー露出、未展開プレースホルダー（`{name}`, `{{count}}`, `{0}`, `%s`, ICU）、`U+FFFD` 文字化け、RTL 方向 | URL のみ（`--url`） |
+| IME 入力 | JS/TS/JSX/TSX 静的解析と合成 IME シナリオ（変換中の送信・閉鎖、下書き書き換え、フォーカス喪失） | `--ime-config` |
+| 数値と日付 | 精度、区切り文字、通貨、百分率スケール、単位変換、暦日、瞬間時刻、DST 切り替え | `--scenario-config`（`data`） |
+| Unicode とフォーム | API 読み戻し、書記素／バイト／UTF-16 境界の切り詰め、正規化、検索・重複判定、単一姓名・国別入力規則 | `--scenario-config`（`unicode`） |
+| ユーザーフロー | 言語切り替え後の下書き・カート保持、国別の必須項目、埋め込み iframe の言語同期 | `--scenario-config`（`journey`） |
+| アクセシビリティ | Chromium CDP の計算済み名前・説明・ロール・状態・エラー関連付け、言語切り替え後のフォーカス | `--scenario-config`（`a11y`） |
+
+![3 列の検証範囲図：URL のみで実行できるページチェック、設定が必要なシナリオチェック、手動確認が必要な項目（OS ネイティブ IME、スクリーンリーダー、Safari/Firefox、外部サービス）を明示](./references/images/locale-qa-verification-scope.svg)
+
+*編集可能な図ソース：[locale-qa-verification-scope.mmd](./references/images/locale-qa-verification-scope.mmd)*
+
+URL のみの指定では読み取り専用の**ページチェック**（複数ロケール行列 `--locales` や +35% 疑似ローカライズ `--pseudo-loc` に対応）が実行されます。入力や保存の検証には `--scenario-config` または `--ime-config` を渡し、`--checks all` で 1 つのレポートに統合できます。
+
+---
+
+## チュートリアル・ガイド・ショーケース
+
+| リソース | 内容 |
 | --- | --- |
-| レイアウトとフォント | はみ出し、文字の切り詰め、要素の重なり、意図しない CJK フォントへのフォールバック |
-| 翻訳の整合性 | 翻訳キーの露出、未展開のプレースホルダー、言語指定や RTL 方向の誤り |
-| IME 入力 | 変換中の送信やダイアログの閉鎖、入力途中の文字列やフォーカスの変化 |
-| 数値と日付 | 精度の低下、区切り文字や通貨の誤り、日付のずれ、夏時間の切り替えに伴う不具合 |
-| Unicode とフォーム | 保存後の文字欠落、文字境界を壊す切り詰め、正規化・検索・重複判定の不一致 |
-| ユーザーフロー | 言語切り替えで下書きやカートが失われる、必須項目が隠れる、埋め込み画面が別の言語のままになる |
-| アクセシビリティ | 計算された名前・説明・ロール・状態やエラーの関連付けの誤り、言語切り替え後のフォーカスのずれ |
+| **入門チュートリアル動画（2:30）** | [MP4 を開く／ダウンロード](./references/media/locale-qa-tutorial.mp4) · [テキスト手順（英語／繁體中文）](./references/getting-started-tutorial.md) · 字幕：[EN (.srt)](./references/media/locale-qa-tutorial.en.srt) / [繁中 (.srt)](./references/media/locale-qa-tutorial.zh-TW.srt) |
+| **ビジュアルショーケースと素材一覧** | [references/showcase.md](./references/showcase.md) — 注釈付き前後スクリーンショット、Unicode 読み戻し GIF、各種図表 |
+| **不具合事例集（22 組）** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — `data`・`unicode`・`journey`・`a11y` の故障版／修正版ペア |
+| **シナリオ & IME ガイド** | [シナリオガイド](./references/scenario-doctors.md) · [最小設定例](./references/scenario-example.json) · [IME ガイド](./references/ime-doctor.md) |
+| **エージェント向けスキル & CLI 一覧** | [SKILL.md](./SKILL.md) — 修正ループ手順と [CLI オプション一覧](./SKILL.md#cli-options--exit-codes) |
 
-## ページチェックとシナリオ
+---
 
-URL を指定すると、レイアウト、フォント、翻訳の整合性を確認するページチェックが実行されます。複数のロケールや画面サイズでの実行や、疑似ローカライズにも対応しています。 [CLI オプション](./SKILL.md#cli-options--exit-codes)
+## レポート・エージェント・CI
 
-操作やデータ保存を検証する場合は、対象フィールド、操作、完了条件、期待値、必要に応じてデータの読み戻し方法を指定します。`--checks` で `data`、`unicode`、`journey`、`a11y` を選び、`--scenario-config` に設定ファイルを渡してください。IME のソース解析と合成イベントによる検証には `--ime-config` を使います。`--checks all` では、ページチェックと設定済みのシナリオを同じレポートにまとめられます。 [シナリオガイド](./references/scenario-doctors.md) · [最小設定例](./references/scenario-example.json) · [IME ガイド](./references/ime-doctor.md)
+![Locale QA の 6 ステップ検証ワークフロー図：ターゲット設定、CLI 実行、exit 1 の証拠確認、開発者またはエージェントによる修正、再実行による exit 0 確認、カバレッジと手動確認のフォローアップ](./references/images/locale-qa-workflow.svg)
 
-## レポート、コーディングエージェント、CI
+*編集可能な図ソース：[locale-qa-workflow.mmd](./references/images/locale-qa-workflow.mmd)*
 
-JSON レポートにはルールコードと対象要素やソース位置が含まれます。シナリオでは、失敗したステップ、実行環境、期待値と観測値、証拠の取得元も確認でき、ターミナル要約にも証拠の取得元と期待値・観測値が表示されます（`redact: true` のマスク設定を尊重）。取得元には DOM、リクエストの送信内容、API からの読み戻し、Chromium のアクセシビリティツリーなどがあります。
+![exit 1 時の証拠出力スクリーンショット：全ページ赤枠注釈、button.btn-de の 24px 切り抜き、7 件の重大指摘を示す CLI 要約、140px 対 248px の JSON pixelBudget](./references/images/02-evidence-report-crop-annotated.png)
 
-コーディングエージェントに [SKILL.md](./SKILL.md) を読ませ、`--json` で実行するよう指示してください。修正後は同じシナリオを再実行できます。[CI ワークフロー](./.github/workflows/ci.yml) は `test:demo`、`test:ime`、`test:scenarios` を別々のジョブで実行します。`--fail-on` で失敗とする重大度を、`--require-coverage` で実施必須のシナリオモジュールを指定できます。IME の必須範囲は IME 設定ファイルで指定します。
+JSON レポートにはルールコード、要素セレクタやソース位置、ピクセル予算、証拠の取得元（`dom`・`request_payload`・`api_readback`・`browser_storage`・`browser_accessibility`・`adapter`）が記録され、ターミナル要約にもシナリオの証拠取得元と期待値・観測値が表示されます（`redact: true` を尊重）。標準出力を純粋な JSON にするには `node scripts/run-qa.js … --json` または `npm run --silent qa -- … --json` を使います。
 
 | 終了コード | 意味 |
 | --- | --- |
-| `0` | 設定された判定条件を満たした。実行された検査はカバレッジ欄で確認できる。 |
-| `1` | 指摘が重大度のしきい値に達した、または必要な検査が実施されていない。 |
-| `2` | 引数、設定、または実行時のエラー。 |
+| `0` | 設定された判定条件を満たした（実行範囲は `coverage` で必ず確認してください）。 |
+| `1` | 指摘が `--fail-on` しきい値に達した、または必須カバレッジが不足している。 |
+| `2` | 引数・設定エラー、ネットワーク／ブラウザ障害、または未処理のページ例外（`execution_error`）。 |
 
-まず `gate.exitCode` と `gate.reason` を確認し、選択した検査の実行状況を `localeCoverage`、`ime.coverage`、`scenarios.coverage` で確認してください。HTTP 404 や 500 のページはネットワーク上の問題として報告し、コンテンツの検査はスキップします。読み込めないページがあっても、ほかのページの結果は残り、終了コードは `2` になります。IME のみを選び、検査を設定していない場合は `not_run` になります。翻訳を非同期に読み込む場合は、`--ready-selector '#app-ready'` のように準備完了を示す要素を指定すると、ページチェックが最大 10 秒待機します。
-
-標準出力を JSON のみにするには、`node scripts/run-qa.js … --json` または `npm run --silent qa -- … --json` を使います。修正後は同じオプションで再実行し、該当する検査が実行され、問題が報告されなくなったことを確認してください。
-
-## 検証範囲
-
-Locale QA は既存のブラウザテスト、翻訳フレームワーク、アクセシビリティ検査ツールと併用できます。レポートでは未設定、未対応、スキップ、実行エラーを区別します。送信内容はブラウザが何を送ったかを示し、読み戻しは指定した取得元が何を返したかを示します。自動ブラウザ検証の対象は Chromium です。OS の実際の IME 動作やスクリーンリーダーの読み上げは、実機・実環境で別途確認してください。
-
-## 不具合事例集
-
-故障版と修正版のペアが 22 組あります。事例集はローカルサーバーを起動し、両バージョンに同じ検証を行います。公開 issue を参考にした事例は、関連する不具合をローカルのテストページで再現したものです。 [事例一覧と出典](./references/locale-bug-casebook.md)
+### 不具合事例集の例（`raw-roundtrip`）
 
 ```bash
 npm run qa -- --casebook broken --case raw-roundtrip --out qa-report-broken.json
 npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 ```
 
-実際のテストでは、故障版の API が HTTP 200 を返したにもかかわらず、読み戻した文字列から「𠮷」と結合した絵文字の一部が消えていました。レポートではステップ 8 に `UNICODE_TEXT_ROUNDTRIP` が記録され、終了コードは `1` でした。修正版は同じチェックを通過し、終了コードは `0` でした。
+故障版（終了コード `1`）では API が HTTP `200` を返したにもかかわらず、`api_readback` で「𠮷」と結合絵文字の一部が欠落し、修正版は同じ検証を終了コード `0` で通過します。[CI ワークフロー](./.github/workflows/ci.yml) は `test:demo`・`test:ime`・`test:scenarios` を独立ジョブで実行します。
 
-## ヘルプ、コントリビューション、ライセンス
+---
 
-CLI オプションは `npm run qa -- --help`、回帰テストは `npm test` で確認できます。不具合を報告するときは、再現コマンド、ブラウザ、ロケール、テストデータを使った関連レポート項目を添えてください。 [MIT ライセンス](./LICENSE)
+## 検証範囲と制限事項
+
+- **自動検証は Chromium のみ：** Safari（WebKit）や Firefox（Gecko）での表示・挙動は別途確認してください。
+- **合成 IME と OS ネイティブ IME：** 合成イベントは Web 側ハンドラの検証用であり、OS 実機の変換候補 UI とは異なります（`native: unsupported`）。
+- **アクセシビリティツリーとスクリーンリーダー：** `a11y` は Chromium CDP の計算値を検証します。VoiceOver・NVDA・JAWS の実際の読み上げは手動確認が必要です（`native: manual_required`）。
+- **送信内容と保存結果の区別：** `HTTP 200` や送信ペイロードだけでは永続化を証明できません。保存検証には `api_readback` などの読み戻し設定が必要です。
+
+---
+
+## ヘルプ・コントリビューション・ライセンス
+
+CLI オプションは `npm run qa -- --help`、回帰テストは `npm test` で確認できます。不具合報告時は再現コマンド、ブラウザ、ロケール、テストデータを用いたレポート抜粋を添えてください。[MIT ライセンス](./LICENSE)
