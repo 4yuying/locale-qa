@@ -125,6 +125,8 @@ const customServer = http.createServer((req, res) => {
   <h2 id="clamped-title" class="clamped-h2">This is an intentionally two-line clamped card heading that should not fail</h2>
   <h2 id="clamp-hidden-overflow" class="clamped-h2 clamp-regression">first<br>second<br>UnbreakableTrailingWordThatOverflows</h2>
   <h2 id="clamp-visible-overflow" class="clamped-h2 clamp-regression">UnbreakableVisibleWordThatOverflows<br>second<br>third</h2>
+  <h2 id="clamp-ellipsized-line" class="clamped-h2 clamp-regression">first<br>UnbreakableFinalLineWithMoreText<br>third</h2>
+  <h2 id="clamp-untruncated-line" class="clamped-h2 clamp-regression">first<br>UnbreakableFinalLineWithoutMoreText</h2>
   <h2 id="inactive-clamp" class="clamped-h2 clamp-regression inactive-clamp">first<br>second<br>third</h2>
   <div class="card-stretch"><a id="stretch-overlay" class="stretched-link" href="#post" aria-label="Read post"></a><span id="card-ribbon" class="card-ribbon">NEW</span></div>
   <div class="cookie-banner"><p id="cookie-copy">Cookies notice</p><button id="cb-a" class="cb-btn-a">Accept</button><button id="cb-b" class="cb-btn-b">Deny</button></div>
@@ -247,6 +249,8 @@ try {
   assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamped-title')), 'Wrapping onto intentionally clamped lines must not report overflow or collision');
   assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamp-hidden-overflow')), 'An oversized word on a discarded line must not report overflow or collision');
   assert.ok(advReport.issues.some((i) => i.selector === '#clamp-visible-overflow' && i.code === 'HORIZONTAL_OVERFLOW'), 'A long word on a retained line must still report horizontal overflow');
+  assert.ok(!advReport.issues.some((i) => i.selector.includes('#clamp-ellipsized-line')), 'The final line intentionally ellipsized by the clamp must not report horizontal overflow');
+  assert.ok(advReport.issues.some((i) => i.selector === '#clamp-untruncated-line' && i.code === 'HORIZONTAL_OVERFLOW'), 'The final line must still report overflow when the clamp discards no lines');
   assert.ok(advReport.issues.some((i) => i.selector === '#inactive-clamp' && i.code === 'VERTICAL_OVERFLOW'), 'An inactive clamp declaration must not hide real vertical clipping');
   assert.ok(!advReport.issues.some((i) => i.code === 'SIBLING_COLLISION' && i.selector.includes('#stretch-overlay')), 'Empty stretched-link overlay must NOT false-positive as collision');
 
@@ -272,7 +276,7 @@ try {
   assert.ok(cropStat.size > 500, 'Below-the-fold crop PNG must be non-empty');
   const actualCrops = advReport.issues.filter((i) => Boolean(i.cropPath)).length;
   assert.equal(advReport.summary.cropsSaved, actualCrops, 'cropsSaved must match actual non-null cropPath count');
-  console.log(`   -> All 12 adversarial & below-the-fold crop assertions passed! (crop=${cropStat.size} bytes)`);
+  console.log(`   -> Adversarial & below-the-fold crop assertions passed! (crop=${cropStat.size} bytes)`);
 
   // 4. Multi-locale matrix (query, path, cookie, storage) & CLI exit codes
   console.log('\n4) Testing multi-locale matrix (query/path/cookie/storage) & strict CLI validation...');

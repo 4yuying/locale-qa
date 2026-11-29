@@ -194,13 +194,9 @@ export async function runGeometryProbe(page, options = {}) {
         style.webkitBoxOrient === 'vertical';
     }
 
-    function getTextUnionBounds(el, blockEnd = Infinity) {
+    function getTextUnionBounds(el, clamp = null) {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let left = Infinity;
-      let top = Infinity;
-      let right = -Infinity;
-      let bottom = -Infinity;
-      let found = false;
+      const fragments = [];
       let node;
       while ((node = walker.nextNode())) {
         if (!node.textContent || !node.textContent.trim()) continue;
@@ -213,15 +209,29 @@ export async function runGeometryProbe(page, options = {}) {
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const r of range.getClientRects()) {
-          if (r.width <= 0.5 || r.height <= 0.5 || r.top >= blockEnd) continue;
-          if (r.left < left) left = r.left;
-          if (r.top < top) top = r.top;
-          if (r.right > right) right = r.right;
-          if (r.bottom > bottom) bottom = r.bottom;
-          found = true;
+          if (r.width > 0.5 && r.height > 0.5) fragments.push(r);
         }
       }
-      if (!found) return null;
+
+      // A Range can include both discarded lines and the original, unellipsized
+      // word on the final retained line. Earlier retained lines still overflow
+      // normally. Keep the final line when there is no discarded text.
+      const midpoint = (r) => (r.top + r.bottom) / 2;
+      const cutoff = clamp && fragments.some((r) => midpoint(r) >= clamp.blockEnd)
+        ? clamp.blockEnd - clamp.lineHeight
+        : Infinity;
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const r of fragments) {
+        if (midpoint(r) >= cutoff) continue;
+        left = Math.min(left, r.left);
+        top = Math.min(top, r.top);
+        right = Math.max(right, r.right);
+        bottom = Math.max(bottom, r.bottom);
+      }
+      if (left === Infinity) return null;
       return { left, top, right, bottom, width: right - left, height: bottom - top };
     }
 
@@ -313,15 +323,16 @@ export async function runGeometryProbe(page, options = {}) {
         });
 
       const xTolerance = style.fontStyle === 'italic' ? EPSILON + 2 : EPSILON;
-      // Chromium includes unpainted lines in both scrollWidth and Range geometry.
-      // For a horizontal line clamp, require horizontal overflow on a retained line.
-      const blockEnd = isLineClamped && clipsY && style.writingMode === 'horizontal-tb'
-        ? rect.bottom - (parseFloat(style.borderBottomWidth) || 0)
-        : Infinity;
+      const clamp = isLineClamped && clipsY && overflowY > 3 && style.writingMode === 'horizontal-tb'
+        ? {
+            blockEnd: rect.bottom - (parseFloat(style.borderBottomWidth) || 0) - (parseFloat(style.paddingBottom) || 0),
+            lineHeight: parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2
+          }
+        : null;
 
       if (overflowX > xTolerance && !isIntentionallyScrollable(style, 'x') && !isNegativeMarginWrapper) {
         // Verify actual text glyphs (via Range) overflow — ignores decorative ::after hit-targets and clipped hero <img>
-        const tb = getTextUnionBounds(el, blockEnd);
+        const tb = getTextUnionBounds(el, clamp);
         const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
         const contentBoxW = Math.max(0, el.clientWidth - padX);
         const textOverflowsX = Boolean(
