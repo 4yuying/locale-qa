@@ -51,12 +51,18 @@ export async function runGeometryProbe(page, options = {}) {
       return false;
     }
 
+    function composedParent(el) {
+      return el.assignedSlot || el.parentElement || el.getRootNode().host || null;
+    }
+
     function isHiddenByClippingAncestor(el, rect) {
-      let cur = el.parentElement;
+      let cur = composedParent(el);
       while (cur && cur !== document.body && cur !== document.documentElement) {
         const st = window.getComputedStyle(cur);
-        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) {
-          return true;
+        // A display:contents ancestor (including a slot) has no box to clip.
+        if (st.display === 'contents') {
+          cur = composedParent(cur);
+          continue;
         }
         const cr = cur.getBoundingClientRect();
         if (isClippedSrOnly(st, cr)) return true;
@@ -68,7 +74,7 @@ export async function runGeometryProbe(page, options = {}) {
         if (clipsY && (cr.height <= 1 || rect.bottom <= cr.top + 1 || rect.top >= cr.bottom - 1)) {
           return true;
         }
-        cur = cur.parentElement;
+        cur = composedParent(cur);
       }
       return false;
     }
@@ -79,10 +85,8 @@ export async function runGeometryProbe(page, options = {}) {
       const details = el.closest('details:not([open])');
       if (details && !el.closest('summary')) return false;
 
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
       const style = window.getComputedStyle(el);
-      if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) {
-        return false;
-      }
       const rect = el.getBoundingClientRect();
       if (isClippedSrOnly(style, rect)) return false;
       // Ignore off-screen skip links / sr-only positioned above or to the far left of document
@@ -140,7 +144,7 @@ export async function runGeometryProbe(page, options = {}) {
           }
           if (right - left <= 1 || bottom - top <= 1) return null;
         }
-        cur = cur.parentElement;
+        cur = composedParent(cur);
       }
       return { left, top, right, bottom, width: right - left, height: bottom - top };
     }
@@ -202,8 +206,8 @@ export async function runGeometryProbe(page, options = {}) {
         if (!node.textContent || !node.textContent.trim()) continue;
         const parent = node.parentElement;
         if (!parent || parent instanceof SVGElement || parent.closest('svg, [aria-hidden="true"], template')) continue;
+        if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const pst = window.getComputedStyle(parent);
-        if (pst.display === 'none' || pst.visibility === 'hidden' || parseFloat(pst.opacity) === 0) continue;
         if (isClippedSrOnly(pst, parent.getBoundingClientRect())) continue;
 
         const range = document.createRange();
@@ -434,7 +438,7 @@ export async function runGeometryProbe(page, options = {}) {
       while (cur && cur !== document.body && cur !== document.documentElement) {
         const pos = window.getComputedStyle(cur).position;
         if (pos === 'fixed' || pos === 'sticky') return cur;
-        cur = cur.parentElement;
+        cur = composedParent(cur);
       }
       return null;
     }

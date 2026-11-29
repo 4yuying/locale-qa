@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
+import { createServer } from 'node:http';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { runQA } from './run-qa.js';
+import { loadScenarioConfig } from './scenarios/config.js';
 import { startDemoServer } from './serve-demo.js';
 
 const run = promisify(execFile);
@@ -187,4 +189,176 @@ test('scenario faults can save one crop through the shared screenshot budget', a
   const [{ cropPath }] = report.issues.filter((issue) => issue.cropPath);
   const png = await fs.readFile(cropPath);
   assert.equal(png.subarray(1, 4).toString(), 'PNG');
+});
+
+async function serveFixture(t, handle) {
+  const server = createServer(handle);
+  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  return `http://127.0.0.1:${server.address().port}`;
+}
+
+test('journey language observations honor shadow hosts and explicit overrides', async (t) => {
+  const url = await serveFixture(t, (_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="en"><body>
+      <div id="host" lang="ja"></div>
+      <script>
+      document.querySelector('#host').attachShadow({ mode: 'open' }).innerHTML =
+        '<span id="inherited">日本語</span><span lang="" id="unknown">?</span>' +
+        '<span lang="fr" id="override">Bonjour</span>';
+      </script></body></html>`);
+  });
+  const lang = (selector, expected) => ({ op: 'assert', selector, read: 'lang', expected });
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'journey',
+    scenarioConfig: { scenarios: [
+      { id: 'language-inheritance', module: 'journey', steps: [
+        lang('#inherited', 'ja'), lang('#override', 'fr'), lang('#unknown', '')
+      ] },
+      { id: 'incorrect-expected-language', module: 'journey', steps: [lang('#inherited', 'en')] }
+    ] }
+  });
+  assert.deepEqual(report.scenarios.results.map(({ outcome }) => outcome), ['passed', 'failed']);
+  assert.deepEqual(report.issues.map(({ scenarioId, actual }) => [scenarioId, actual]), [
+    ['incorrect-expected-language', 'ja']
+  ]);
+});
+
+test('inconclusive readiness stops actions and incomplete scenarios retain only proven defects', async (t) => {
+  let submissions = 0;
+  const url = await serveFixture(t, (request, response) => {
+    if (request.url === '/submit') {
+      submissions++;
+      response.end('ok');
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="en"><body>
+      <pre id="current">{"version":"fixture-1","value":"same"}</pre>
+      <pre id="stale">{"version":"sensitive-fixture-version","value":"same"}</pre>
+      <button id="submit" onclick="fetch('/submit', { method: 'POST' })">Submit</button>
+      </body></html>`);
+  });
+  const reference = (selector) => ({
+    selector, read: 'json', contract: { kind: 'reference', version: 'fixture-1' }, expected: 'same'
+  });
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'unicode',
+    scenarioConfig: { requiredCoverage: ['unicode'], scenarios: [
+      { id: 'abort-on-readiness', module: 'unicode', steps: [
+        { op: 'wait', ...reference('#stale'), redact: true }, { op: 'click', selector: '#submit' },
+        { op: 'assert', ...reference('#current') }
+      ] },
+      { id: 'partly-inconclusive', module: 'unicode', steps: [
+        { op: 'assert', selector: '#submit', read: 'visible', expected: false },
+        { op: 'assert', ...reference('#stale'), redact: true }
+      ] },
+      { id: 'ready', module: 'unicode', steps: [
+        { op: 'wait', ...reference('#current') },
+        { op: 'assert', ...reference('#current') }
+      ] }
+    ] }
+  });
+  assert.equal(submissions, 0);
+  assert.deepEqual(report.scenarios.results.map(({ outcome }) => outcome), ['needs_review', 'needs_review', 'passed']);
+  assert.deepEqual(report.scenarios.results[0].steps.map(({ op }) => op), ['wait']);
+  assert.equal(report.scenarios.coverage.unicode.completed, 1);
+  assert.deepEqual(report.scenarios.missingRequiredCoverage, ['unicode']);
+  assert.deepEqual(report.issues.map(({ scenarioId }) => scenarioId), ['partly-inconclusive']);
+  assert.ok(!JSON.stringify(report).includes('sensitive-fixture-version'));
+});
+
+test('polling reports the last read failure rather than a stale mismatch and still resolves readiness', async (t) => {
+  const attempts = new Map();
+  const url = await serveFixture(t, (request, response) => {
+    const count = (attempts.get(request.url) ?? 0) + 1;
+    attempts.set(request.url, count);
+    if (request.url === '/') {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end('<!doctype html><html lang=en><title>Polling fixture</title></html>');
+      return;
+    }
+    if (request.url === '/unavailable' && count > 1) {
+      response.writeHead(503).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ status: request.url === '/recovers' && count > 1 ? 'ready' : 'draft' }));
+  });
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'journey',
+    scenarioConfig: { scenarios: ['unavailable', 'mismatch', 'recovers'].map((id) => ({
+      id, module: 'journey', steps: [
+        { op: 'assert', source: 'api', path: `/${id}`, field: ['status'], expected: 'ready', waitFor: true, timeoutMs: 750 }
+      ]
+    })) }
+  });
+  assert.deepEqual(report.scenarios.results.map(({ outcome }) => outcome), ['execution_error', 'failed', 'passed']);
+  assert.match(report.scenarios.results[0].reason, /503/);
+  assert.deepEqual(report.issues.map(({ scenarioId, actual }) => [scenarioId, actual]), [['mismatch', 'draft']]);
+  for (const id of ['unavailable', 'mismatch', 'recovers']) assert.ok(attempts.get(`/${id}`) >= 2);
+});
+
+test('request capture releases its listener before cleanup on failed actions and timeouts', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'llqa-capture-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const adapter = path.join(directory, 'adapter.mjs');
+  await fs.writeFile(adapter, `import { writeFile } from 'node:fs/promises';
+const listeners = new WeakMap();
+export default {
+  setup({ page }) { listeners.set(page, page.listenerCount('request')); },
+  reject() { throw new Error('Fixture action rejected'); },
+  send({ page }) { return page.locator('#send').click(); },
+  noop() {},
+  cleanup({ page }, { file }) {
+    return writeFile(file, String(page.listenerCount('request') - listeners.get(page)));
+  }
+};`);
+  let submitCount = 0;
+  const url = await serveFixture(t, (request, response) => {
+    if (request.url === '/submit') {
+      submitCount++;
+      response.writeHead(204).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    response.end(`<!doctype html><html lang="en"><body>
+      <button id="send" onclick="fetch('/submit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ field: 'sent' })
+      })">Send</button>
+      </body></html>`);
+  });
+  const versions = ['reject', 'noop', 'send'];
+  const report = await runQA({
+    url, viewports: '800x600', checks: 'journey',
+    scenarioConfig: { adapter, scenarios: versions.map((name) => ({
+      id: name, module: 'journey',
+      setup: [{ op: 'adapter', name: 'setup' }],
+      steps: [
+        { op: 'adapter', name, timeoutMs: name === 'noop' ? 150 : 3000,
+          capture: { method: 'POST', path: '/submit', name: 'captured' } },
+        { op: 'assert', source: 'request', name: 'captured', field: ['field'], expected: 'sent' }
+      ],
+      cleanup: [{ op: 'adapter', name: 'cleanup', args: { file: path.join(directory, name) } }]
+    })) }
+  });
+  assert.deepEqual(report.scenarios.results.map(({ outcome }) => outcome), ['execution_error', 'execution_error', 'passed']);
+  assert.match(report.scenarios.results[0].reason, /Fixture action rejected/);
+  assert.match(report.scenarios.results[1].reason, /No POST request matched capture "captured"/);
+  assert.equal(report.scenarios.results[2].steps.at(-1).evidence.source, 'request_payload');
+  assert.equal(submitCount, 1);
+  assert.deepEqual(await Promise.all(versions.map((name) =>
+    fs.readFile(path.join(directory, name), 'utf8'))), ['0', '0', '0']);
+});
+
+test('API status and JSON field assertions require separate steps before executing a scenario', async () => {
+  const step = { op: 'assert', source: 'api', path: '/api/order' };
+  const scenario = { id: 'order-result', module: 'journey' };
+  await assert.rejects(loadScenarioConfig({ scenarios: [{ ...scenario, steps: [
+    { ...step, read: 'status', field: ['orderId'], expected: 200 }
+  ] }] }), /cannot read an API status and a JSON field/);
+  const steps = [{ ...step, read: 'status', expected: 200 }, { ...step, field: ['orderId'], expected: 'a1' }];
+  assert.deepEqual((await loadScenarioConfig({ scenarios: [{ ...scenario, steps }] })).scenarios[0].steps, steps);
 });

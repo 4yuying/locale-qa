@@ -25,6 +25,8 @@ npx playwright install chromium
 npm run serve:demo
 ```
 
+若 4173 已被占用，可改用未占用的通訊埠，例如 `PORT=4174 npm run serve:demo`，並使用終端機印出的網址。
+
 保留示範伺服器，在另一個終端機執行。
 
 ```bash
@@ -53,6 +55,10 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 報告依檢查類型提供規則、情境與失敗步驟、元素、執行環境，以及可用的預期值和觀察值。情境證據會標示來源，例如 DOM、送出內容、API 讀回或 Chromium 無障礙樹。需要看畫面時，可用 `--crop-dir` 儲存適用的失敗元素裁切圖。
 
 請程式開發代理讀取 [SKILL.md](./SKILL.md)，依目標選擇檢查與情境，再執行 CLI。修正後重跑同一個案例並比較證據。[CI workflow](./.github/workflows/ci.yml) 分別執行 `test:demo`、`test:ime` 與 `test:scenarios`。CI 可用 `--fail-on` 設定嚴重程度門檻，用 `--require-coverage` 要求指定情境模組確實執行。結束碼 `0` 表示未觸發失敗條件，`1` 表示達到問題門檻或缺少必要涵蓋範圍，`2` 表示設定或執行錯誤。
+
+先看 `gate.exitCode` 與 `gate.reason`，再依所選檢查核對 `localeCoverage`、`ime.coverage` 或 `scenarios.coverage`。HTTP 404 或 500 只回報網路問題，略過內容探針。部分頁面無法載入時，仍會保留其他頁面的結果並以 `2` 結束。只選 IME 且未設定任何檢查時，會標示 `not_run`；只有要求必要覆蓋時才會阻擋。翻譯延後載入的應用程式可指定 `--ready-selector '#app-ready'`，頁面檢查最多等待 10 秒。
+
+需要純 JSON stdout 時，直接執行 `node scripts/run-qa.js … --json` 或 `npm run --silent qa -- … --json`。修正後用相同參數重跑，確認對應檢查確實執行，原本的問題也已消失。
 
 ## 測試涵蓋範圍
 

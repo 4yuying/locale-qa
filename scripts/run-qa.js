@@ -13,13 +13,11 @@
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
-import { screenshotOptions } from './evidence.js';
+import { randomUUID } from 'node:crypto';
+import { captureDefectCrop, screenshotOptions, bounded } from './evidence.js';
+import { runLocaleJob, summarizeLocaleRuns } from './locale.js';
+import { decideGate, writeJsonReport } from './output.js';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
-import { runGeometryProbe } from './probes/geometry.js';
-import { runFontForensicsProbe } from './probes/font-forensics.js';
-import { applyPseudoLocalization, runIntegrityProbe } from './probes/integrity.js';
 import {
   imeRuntimeIssue, loadImeConfig, runImeBrowserJob, runImeSources, summarizeIme
 } from './ime.js';
@@ -32,27 +30,13 @@ const VALID_FAIL_ON = new Set(['critical', 'warning', 'none']);
 const CHECK_MODULES = ['locale', 'ime', ...DOCTOR_MODULES];
 
 function redactReportLocations(report, key) {
-  if (Array.isArray(report)) return report.map((item) => redactReportLocations(item));
+  if (Array.isArray(report)) return report.map((item) => redactReportLocations(item, key));
   if (report && typeof report === 'object') {
     return Object.fromEntries(Object.entries(report).map(([field, value]) => [field, redactReportLocations(value, field)]));
   }
   if (typeof report !== 'string') return report;
   if (key === 'url') return redactUrl(report);
-  return ['message', 'reason', 'diagnostic'].includes(key) ? redactDiagnostic(report) : report;
-}
-
-async function bounded(operation, label, timeout = 30000) {
-  const timer = new AbortController();
-  try {
-    return await Promise.race([
-      operation,
-      delay(timeout, undefined, { signal: timer.signal }).then(() => {
-        throw new Error(`${label} exceeded ${timeout} ms.`);
-      })
-    ]);
-  } finally {
-    timer.abort();
-  }
+  return ['message', 'reason', 'diagnostic', 'evidenceNote', 'evidenceWarnings'].includes(key) ? redactDiagnostic(report) : report;
 }
 
 function requireValue(flag, argv, index) {
@@ -112,6 +96,7 @@ function parseArgs(argv) {
     else if (flag === '--locale-param') { args.localeParam = requireValue(flag, argv, i); i++; }
     else if (flag === '--viewports') { args.viewports = requireValue(flag, argv, i); i++; }
     else if (flag === '--pseudo-loc' || flag === '--pseudo') { args.pseudoLoc = true; }
+    else if (flag === '--ready-selector') { args.readySelector = requireValue(flag, argv, i); i++; }
     else if (flag === '--wait-ms') { args.waitMs = Number(requireValue(flag, argv, i)); i++; }
     else if (flag === '--concurrency') { args.concurrency = Number(requireValue(flag, argv, i)); i++; }
     else if (flag === '--out') { args.out = requireValue(flag, argv, i); i++; }
@@ -146,12 +131,13 @@ Options:
   --locale-param <NAME>      Query param, cookie, or localStorage key (default: lang)
   --viewports <WxH,...>      Comma-separated viewports (default: 1280x800,390x844)
   --pseudo-loc, --pseudo     Inject +35% pseudo-localization text expansion
-  --wait-ms <MS>             Extra settle delay after document.fonts.ready (default: 150)
+  --ready-selector <CSS>     Wait up to 10 s for a visible marker before page probes
+  --wait-ms <MS>             Extra page settle delay before waiting for fonts (0-30000, default: 150)
   --concurrency <N>          Parallel browser contexts for matrix runs (1-8, default: 2)
   --ignore-selector <CSS>    CSS selector to exclude from geometry checks
   --ignore-code <C1,C2,...>  Comma-separated defect codes to suppress (e.g. PARENT_BOUNDS_ESCAPE)
   --out <FILE>               Write JSON report to file
-  --json                     Print machine-readable JSON report to stdout
+  --json                     Print only JSON to stdout (use node directly or npm run --silent qa)
   --crop-dir <DIR>           Save 24px-padded red-boxed element crops for failing nodes
   --max-crops <N>            Maximum element crops to save (default: 24)
   --screenshot-dir <DIR>     Save full-page annotated PNG screenshots for failing viewports
@@ -162,34 +148,38 @@ Options:
     }
   }
 
-  if (!VALID_FAIL_ON.has(args.failOn)) {
-    throw new Error(`Invalid --fail-on "${args.failOn}". Expected: critical | warning | none.`);
-  }
-  const effectiveMode = args.localeMode || (args.locales ? 'query' : 'none');
-  if (!VALID_LOCALE_MODES.has(effectiveMode)) {
-    throw new Error(`Invalid --locale-mode "${effectiveMode}". Expected: none | query | path | cookie | storage.`);
-  }
-  args.localeMode = effectiveMode;
-
-  if (!Number.isFinite(args.waitMs) || args.waitMs < 0) {
-    throw new Error('Invalid --wait-ms value. Expected a non-negative number.');
-  }
-  if (!Number.isInteger(args.concurrency) || args.concurrency < 1 || args.concurrency > 8) {
-    throw new Error('Invalid --concurrency value. Expected an integer from 1 to 8.');
-  }
-  if (!Number.isFinite(args.maxCrops) || args.maxCrops < 0) {
-    throw new Error('Invalid --max-crops value. Expected a non-negative number.');
-  }
   return args;
 }
 
-function parseViewports(str) {
-  return str.split(',').map((vp) => {
-    const [w, h] = vp.trim().toLowerCase().split('x').map(Number);
-    if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) {
-      throw new Error(`Invalid viewport "${vp}". Expected WxH (e.g. 1280x800).`);
+function parseViewports(input) {
+  const viewports = new Map();
+  for (const value of input.split(',')) {
+    const match = value.trim().match(/^(\d+)x(\d+)$/i);
+    const [width, height] = match ? match.slice(1).map(Number) : [];
+    if (![width, height].every((size) => Number.isSafeInteger(size) && size > 0)) {
+      throw new Error(`Invalid viewport "${value}". Expected two positive integers (e.g. 1280x800).`);
     }
-    return { width: w, height: h, label: `${w}x${h}` };
+    const label = `${width}x${height}`;
+    viewports.set(label, { width, height, label });
+  }
+  return [...viewports.values()];
+}
+
+function parseLocales(options) {
+  const values = options.locales == null
+    ? [options.locale || null]
+    : String(options.locales).split(',').map((value) => value.trim()).filter(Boolean);
+  if (!values.length) throw new Error('--locales must contain at least one locale.');
+  const seen = new Set();
+  return values.filter((value) => {
+    if (value === null) return true;
+    let canonical;
+    try { [canonical] = Intl.getCanonicalLocales(value); } catch {
+      throw new Error(`Invalid locale "${value}". Use a language tag such as en, zh-TW or ja.`);
+    }
+    if (seen.has(canonical)) return false;
+    seen.add(canonical);
+    return true;
   });
 }
 
@@ -208,120 +198,24 @@ function buildTargetUrl(baseUrl, locale, mode, paramName) {
   return baseUrl;
 }
 
-function clampDocumentClip(rect, docBounds, padding = 24) {
-  if (!rect || rect.width <= 0 || rect.height <= 0) return null;
-  const docX = rect.x + docBounds.scrollX;
-  const docY = rect.y + docBounds.scrollY;
-  const x = Math.max(0, Math.floor(docX - padding));
-  const y = Math.max(0, Math.floor(docY - padding));
-  const maxRight = Math.min(docBounds.width, Math.ceil(docX + rect.width + padding));
-  const maxBottom = Math.min(docBounds.height, Math.ceil(docY + rect.height + padding));
-  const width = Math.max(1, maxRight - x);
-  const height = Math.max(1, maxBottom - y);
-  if (x >= docBounds.width || y >= docBounds.height) return null;
-  return { x, y, width, height, docX, docY };
-}
-
-async function captureDefectCrop(page, issue, viewport, cropDir, localIndex, imageOptions = screenshotOptions(page)) {
-  const docBounds = await page.evaluate(() => ({
-    width: Math.max(document.documentElement.scrollWidth, window.innerWidth),
-    height: Math.max(document.documentElement.scrollHeight, window.innerHeight),
-    scrollX: window.scrollX,
-    scrollY: window.scrollY
-  }));
-
-  const clipInfo = clampDocumentClip(issue.rect, docBounds, 24);
-  if (!clipInfo) return null;
-
-  const safeLocale = (issue.locale || 'auto').replace(/[^a-zA-Z0-9_-]/g, '_');
-  const fileName = `${safeLocale}_${viewport.label}_${String(localIndex).padStart(3, '0')}_${issue.code.toLowerCase()}.png`;
-  const fullPath = path.join(cropDir, fileName);
-
-  await page.evaluate(({ item, docX, docY }) => {
-    const prev = document.getElementById('__llqa_crop_box');
-    if (prev) prev.remove();
-    const box = document.createElement('div');
-    box.id = '__llqa_crop_box';
-    Object.assign(box.style, {
-      position: 'absolute',
-      left: `${docX}px`,
-      top: `${docY}px`,
-      width: `${Math.max(item.rect.width, 8)}px`,
-      height: `${Math.max(item.rect.height, 8)}px`,
-      outline: item.severity === 'critical' ? '2px solid #ef4444' : '2px dashed #f59e0b',
-      backgroundColor: item.severity === 'critical' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)',
-      pointerEvents: 'none',
-      zIndex: '2147483647',
-      boxSizing: 'border-box'
-    });
-    document.body.appendChild(box);
-  }, { item: issue, docX: clipInfo.docX, docY: clipInfo.docY });
-
-  try {
-    await page.screenshot({
-      ...imageOptions,
-      path: fullPath,
-      fullPage: true,
-      clip: { x: clipInfo.x, y: clipInfo.y, width: clipInfo.width, height: clipInfo.height }
-    });
-  } finally {
-    await page.evaluate(() => {
-      const prev = document.getElementById('__llqa_crop_box');
-      if (prev) prev.remove();
-    });
-  }
-  return fullPath;
-}
-
-async function annotateIssuesOnPage(page, issues) {
-  await page.evaluate((items) => {
-    for (const item of items) {
-      if (!item.rect || item.rect.width <= 0 || item.rect.height <= 0) continue;
-      const color = item.severity === 'critical' ? '#ef4444' : '#f59e0b';
-      const box = document.createElement('div');
-      box.className = '__llqa_overlay';
-      box.style.position = 'absolute';
-      box.style.left = `${item.rect.x + window.scrollX}px`;
-      box.style.top = `${item.rect.y + window.scrollY}px`;
-      box.style.width = `${Math.max(item.rect.width, 12)}px`;
-      box.style.height = `${Math.max(item.rect.height, 12)}px`;
-      box.style.outline = item.severity === 'critical' ? `2px solid ${color}` : `2px dashed ${color}`;
-      box.style.outlineOffset = '1px';
-      box.style.background = item.severity === 'critical' ? 'rgba(239,68,68,0.08)' : 'rgba(245,158,11,0.08)';
-      box.style.zIndex = '2147483647';
-      box.style.pointerEvents = 'none';
-      box.style.boxSizing = 'border-box';
-      box.title = `${item.code}: ${item.message}`;
-
-      const tag = document.createElement('span');
-      tag.textContent = item.code;
-      Object.assign(tag.style, {
-        position: 'absolute',
-        top: '-15px',
-        right: '-2px',
-        padding: '1px 5px',
-        fontSize: '10px',
-        lineHeight: '12px',
-        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-        fontWeight: '700',
-        color: '#ffffff',
-        background: color,
-        borderRadius: '3px',
-        whiteSpace: 'nowrap'
-      });
-      box.appendChild(tag);
-      document.body.appendChild(box);
-    }
-  }, issues);
-}
-
-async function runJobs(jobs, concurrency, run) {
+async function runJobs(jobs, concurrency, run, orderedEvidence = false) {
   const results = new Array(jobs.length);
   let cursor = 0;
+  let previous = Promise.resolve();
   async function worker() {
     while (cursor < jobs.length) {
       const index = cursor++;
-      results[index] = await run(jobs[index]);
+      const turn = previous;
+      let release;
+      if (orderedEvidence) previous = new Promise((resolve) => { release = resolve; });
+      try {
+        results[index] = await run(jobs[index], () => turn);
+      } finally {
+        if (release) {
+          await turn;
+          release();
+        }
+      }
     }
   }
   const workers = await Promise.allSettled(Array.from(
@@ -357,6 +251,7 @@ export async function runQA(options) {
   const selected = allChecks ? CHECK_MODULES : checks;
   const localeEnabled = selected.includes('locale');
   const imeEnabled = selected.includes('ime');
+  if (options.readySelector && !localeEnabled) throw new Error('--ready-selector requires selecting locale or all.');
   if (!imeEnabled && options.imeConfig != null) throw new Error('--ime-config requires selecting ime or all.');
   const doctors = DOCTOR_MODULES.filter((module) => selected.includes(module));
   if (!doctors.length && options.scenarioConfig != null) throw new Error('--scenario-config requires selecting a scenario doctor.');
@@ -371,7 +266,7 @@ export async function runQA(options) {
   if (!allChecks) {
     for (const module of doctors) {
       if (!doctorScenarios.some((scenario) => scenario.module === module)) {
-        throw new Error(`--checks ${module} requires at least one configured ${module} scenario.`);
+        throw new Error(`--checks ${module} requires at least one configured ${module} scenario. Pass --scenario-config <file> or try --casebook fixed.`);
       }
     }
   }
@@ -381,12 +276,24 @@ export async function runQA(options) {
   if (needsBrowser && !options.url) {
     throw new Error('--url is required for browser checks.');
   }
-  const viewports = parseViewports(options.viewports || '1280x800,390x844');
+  const viewports = parseViewports(options.viewports ?? '1280x800,390x844');
   const localeMode = options.localeMode || (options.locales ? 'query' : 'none');
   const localeParam = options.localeParam || 'lang';
   const waitMs = options.waitMs ?? 150;
   const maxCrops = options.maxCrops ?? 24;
-  const concurrency = Math.max(1, Math.min(8, options.concurrency ?? 2));
+  const concurrency = options.concurrency ?? 2;
+  const failOn = options.failOn ?? 'critical';
+  if (!VALID_FAIL_ON.has(failOn)) throw new Error(`Invalid --fail-on "${failOn}". Expected: critical | warning | none.`);
+  if (!VALID_LOCALE_MODES.has(localeMode)) throw new Error(`Invalid --locale-mode "${localeMode}". Expected: none | query | path | cookie | storage.`);
+  if (!Number.isFinite(waitMs) || waitMs < 0 || waitMs > 30000) {
+    throw new Error('Invalid --wait-ms value. Expected a number between 0 and 30000.');
+  }
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
+    throw new Error('Invalid --concurrency value. Expected an integer from 1 to 8.');
+  }
+  if (!Number.isInteger(maxCrops) || maxCrops < 0) {
+    throw new Error('Invalid --max-crops value. Expected a non-negative integer.');
+  }
   const pseudoLoc = Boolean(options.pseudoLoc);
   const ignoredCodes = new Set(
     String(options.ignoreCodes || '')
@@ -401,11 +308,12 @@ export async function runQA(options) {
     throw new Error('Scenario doctors require an HTTP(S) test URL.');
   }
 
-  const selectedLocales = options.locales == null
-    ? [options.locale || null]
-    : String(options.locales).split(',').map((value) => value.trim()).filter(Boolean);
-  if (!selectedLocales.length) throw new Error('--locales must contain at least one locale.');
+  const selectedLocales = parseLocales(options);
   const localeList = pseudoLoc ? [options.locale || null] : selectedLocales;
+  if (localeMode === 'path' && ((localeEnabled && !localeList[0]) || (imeConfig?.scenarios.length && !selectedLocales[0]))) {
+    throw new Error('Path locale mode requires --locale or --locales. Use --locale for a pseudo-localized page.');
+  }
+  const runId = randomUUID();
 
   if (options.cropDir) {
     await fs.mkdir(options.cropDir, { recursive: true });
@@ -417,7 +325,7 @@ export async function runQA(options) {
   const jobs = [];
   for (const activeLocale of localeList) {
     for (const vp of viewports) {
-      const targetUrl = !options.url || pseudoLoc
+      const targetUrl = !options.url || (pseudoLoc && localeMode !== 'path')
         ? options.url
         : buildTargetUrl(options.url, activeLocale, localeMode, localeParam);
       jobs.push({ activeLocale, vp, targetUrl, locale: activeLocale || (pseudoLoc ? 'pseudo' : 'auto') });
@@ -444,9 +352,11 @@ export async function runQA(options) {
         }]);
       }
       if (applyLocale && activeLocale && localeMode === 'storage') {
-        await context.addInitScript(({ k, v }) => {
-          window.localStorage.setItem(k, v);
-        }, { k: localeParam, v: activeLocale });
+        await context.addInitScript(({ origin, key, value }) => {
+          if (location.origin === origin && window.localStorage.getItem(key) === null) {
+            window.localStorage.setItem(key, value);
+          }
+        }, { origin: new URL(targetUrl).origin, key: localeParam, value: activeLocale });
       }
       return context;
     } catch (error) {
@@ -455,98 +365,6 @@ export async function runQA(options) {
     }
   }
 
-  async function runLocaleJob(browser, job) {
-    const { activeLocale, vp, targetUrl, locale: localeLabel } = job;
-    const context = await openContext(browser, job, targetUrl, !pseudoLoc);
-    try {
-      const page = await context.newPage();
-      const response = await page.goto(targetUrl, { waitUntil: 'load', timeout: 30000 });
-      await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-      await bounded(page.evaluate(() => document.fonts?.ready), 'Waiting for page fonts');
-
-      const httpStatus = response ? response.status() : null;
-      const httpIssues = [];
-      if (httpStatus !== null && httpStatus >= 400) {
-        httpIssues.push({
-          probe: 'network',
-          code: 'HTTP_ERROR_STATUS',
-          severity: 'critical',
-          selector: 'document',
-          message: `Target URL "${targetUrl}" returned HTTP ${httpStatus}.`,
-          recommendation: `Fix the broken route or server error returning HTTP ${httpStatus} for locale "${localeLabel}".`,
-          rect: { x: 0, y: 0, width: vp.width, height: 120 }
-        });
-      }
-
-      if (pseudoLoc) {
-        await bounded(applyPseudoLocalization(page), 'Pseudo-localization');
-      }
-
-      if (waitMs > 0) {
-        await page.waitForTimeout(waitMs);
-      }
-
-      // Run probes sequentially within each page before any screenshot call
-      const geometryIssues = await bounded(runGeometryProbe(page, {
-        ignoreSelector: options.ignoreSelector || ''
-      }), 'Geometry probe');
-      const fontIssues = pseudoLoc
-        ? []
-        : await bounded(runFontForensicsProbe(page, activeLocale), 'Font forensics');
-      const integrityIssues = await bounded(runIntegrityProbe(page, {
-        locale: activeLocale,
-        isPseudo: pseudoLoc
-      }), 'Translation integrity probe');
-
-      const vpIssues = [...httpIssues, ...geometryIssues, ...fontIssues, ...integrityIssues]
-        .filter((issue) => !ignoredCodes.has(issue.code))
-        .map((issue) => ({
-          locale: localeLabel,
-          viewport: vp.label,
-          url: targetUrl,
-          ...issue
-        }));
-
-      if (options.cropDir) {
-        let localCropIdx = 0;
-        for (const issue of vpIssues) {
-          if (cropBudget.reserved < maxCrops && issue.rect && issue.rect.width > 0 && issue.rect.height > 0) {
-            cropBudget.reserved += 1;
-            localCropIdx += 1;
-            const savedPath = await bounded(captureDefectCrop(page, issue, vp, options.cropDir, localCropIdx), 'Element screenshot');
-            if (savedPath) {
-              issue.cropPath = savedPath;
-            } else {
-              cropBudget.reserved -= 1;
-              issue.cropPath = null;
-            }
-          } else {
-            issue.cropPath = null;
-          }
-        }
-      }
-
-      if (options.screenshotDir && vpIssues.length > 0) {
-        await bounded(annotateIssuesOnPage(page, vpIssues), 'Annotating the page');
-        const safeLocale = localeLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
-        const shotPath = path.join(options.screenshotDir, `qa-${safeLocale}-${vp.label}.png`);
-        await page.screenshot({ ...screenshotOptions(page), path: shotPath, fullPage: true });
-      }
-
-      return {
-        vpIssues,
-        matrixRow: {
-          locale: localeLabel,
-          viewport: vp.label,
-          url: targetUrl,
-          totalIssues: vpIssues.length,
-          criticalCount: vpIssues.filter((i) => i.severity === 'critical').length
-        }
-      };
-    } finally {
-      await context.close();
-    }
-  }
 
   let browser;
   let browserError;
@@ -563,33 +381,32 @@ export async function runQA(options) {
   try {
     if (needsBrowser) {
       try {
+        const { chromium } = await import('playwright');
         browser = await chromium.launch();
       } catch (error) {
-        if (!imeEnabled && !doctors.length) throw error;
-        browserError = error;
-        executionErrors.push({ probe: 'browser', message: error.message });
+        const hint = error.code === 'ERR_MODULE_NOT_FOUND'
+          ? 'Install the locked dependencies with npm ci, then run npx playwright install chromium.'
+          : error.message.includes('Executable doesn') ? 'Install Chromium with npx playwright install chromium.' : '';
+        browserError = new Error([error.message, hint].filter(Boolean).join('\n'));
+        executionErrors.push({ probe: 'browser', message: browserError.message });
       }
     }
     if (localeEnabled && browser) {
-      results = await runJobs(jobs, concurrency, async (job) => {
-        try {
-          return await runLocaleJob(browser, job);
-        } catch (error) {
-          if (!imeEnabled && !doctors.length) throw error;
-          return { error: { probe: 'locale', url: job.targetUrl, locale: job.locale, viewport: job.vp.label, message: error.message } };
-        }
-      });
+      results = await runJobs(jobs, concurrency, (job, waitForEvidence) => runLocaleJob(browser, job, {
+        openContext: (instance, current, url) => openContext(instance, current, url, !pseudoLoc),
+        options, pseudoLoc, waitMs, ignoredCodes, cropBudget, maxCrops, waitForEvidence, runId
+      }), Boolean(options.cropDir && maxCrops));
     }
     if (scenarioJobs.length) {
       syntheticResults = await runJobs(
         scenarioJobs.map((job, index) => ({ ...job, index })),
         concurrency,
         (job) => runImeBrowserJob({
-          browser, browserError, openContext, job, options: { ...options, localeMode, localeParam }
+          browser, browserError, openContext, job, options: { ...options, localeMode, localeParam, runId }
         })
       );
     }
-    doctorResults = await runJobs(doctorJobs, concurrency, ({ scenario, vp }) => runScenarioJob({
+    doctorResults = await runJobs(doctorJobs, concurrency, ({ scenario, vp }, waitForEvidence) => runScenarioJob({
       browser, browserError, openContext, scenario, vp, adapter: scenarioConfig.adapter,
       baseURL: localeMode === 'path'
         ? buildTargetUrl(options.url, scenario.environment?.uiLanguage ?? options.locale, localeMode, localeParam)
@@ -597,13 +414,15 @@ export async function runQA(options) {
       captureEvidence: async (page, locator, row) => {
         const imageOptions = screenshotOptions(page, 3000);
         const safeId = scenario.id;
-        if (options.cropDir && scenario.evidence !== 'page' && locator && cropBudget.reserved < maxCrops) {
+        if (options.cropDir && scenario.evidence !== 'page' && locator) {
+          await waitForEvidence();
+          if (cropBudget.reserved >= maxCrops) return null;
           const rect = await locator.boundingBox({ timeout: 2000 });
           if (!rect || cropBudget.reserved >= maxCrops) return null;
           const index = ++cropBudget.reserved;
           const cropPath = await bounded(captureDefectCrop(page, {
             rect, severity: scenario.severity ?? 'critical', code: scenario.module, locale: safeId
-          }, vp, options.cropDir, index, imageOptions), 'Scenario crop', 3000).catch((error) => {
+          }, vp, options.cropDir, index, runId, imageOptions), 'Scenario crop', 3000).catch((error) => {
             cropBudget.reserved--;
             throw error;
           });
@@ -611,27 +430,26 @@ export async function runQA(options) {
           return cropPath ? { step: row.index, cropPath } : null;
         }
         if (options.screenshotDir && scenario.evidence === 'page') {
-          const screenshotPath = path.join(options.screenshotDir, `scenario-${safeId}-${vp.label}.png`);
+          const screenshotPath = path.join(options.screenshotDir, `scenario-${safeId}-${vp.label}-${runId}.png`);
           await page.screenshot({ ...imageOptions, path: screenshotPath, fullPage: true });
           return { step: row.index, screenshotPath };
         }
         return null;
       }
-    }));
+    }), Boolean(options.cropDir && maxCrops));
   } finally {
-    await browser?.close();
+    try { await browser?.close(); } catch (error) {
+      executionErrors.push({ probe: 'browser', stage: 'cleanup', message: error.message });
+    }
   }
 
   // Reassemble in deterministic input order regardless of parallel completion order
   const allIssues = [];
   const matrix = [];
   for (const res of results) {
-    if (res.error) {
-      executionErrors.push(res.error);
-      continue;
-    }
-    allIssues.push(...res.vpIssues);
-    matrix.push(res.matrixRow);
+    executionErrors.push(...res.errors);
+    allIssues.push(...res.issues);
+    if (res.row) matrix.push(res.row);
   }
   const ime = imeEnabled ? summarizeIme(imeConfig, [...staticAudit.results, ...syntheticResults], scenarioJobs.length) : null;
   if (ime) {
@@ -654,6 +472,18 @@ export async function runQA(options) {
   const hasExecutionError = executionErrors.length > 0 || ime?.status === 'execution-error' ||
     doctorResults.some(({ outcome }) => outcome === 'execution_error');
 
+  const localeCoverage = localeEnabled ? summarizeLocaleRuns(jobs, results) : null;
+  const gate = decideGate({
+    failOn,
+    performed: matrix.length > 0 ||
+      Boolean(ime?.results.some(({ mode, outcome }) => ['passed', 'failed'].includes(outcome) ||
+        (mode === 'static' && outcome === 'needs-review'))) ||
+      doctorResults.some(({ outcome }) => ['passed', 'failed'].includes(outcome)),
+    hasExecutionError,
+    missingCoverage: Boolean(ime?.missingRequiredCoverage.length || scenarioReport?.missingRequiredCoverage.length),
+    criticalCount,
+    totalIssues: numberedIssues.length
+  });
   const report = {
     url: options.url ?? null,
     locales: localeList.map((l) => l || (pseudoLoc ? 'pseudo' : 'auto')),
@@ -665,13 +495,12 @@ export async function runQA(options) {
       warningCount,
       runsCompleted: matrix.length,
       cropsSaved,
-      passed: criticalCount === 0 && !hasExecutionError && !ime?.missingRequiredCoverage.length &&
-        !scenarioReport?.missingRequiredCoverage.length &&
-        (localeEnabled || ime?.results.some((result) => ['passed', 'failed', 'needs-review'].includes(result.outcome)) ||
-          doctorResults.some(({ outcome }) => ['passed', 'failed'].includes(outcome)))
+      passed: gate.status === 'passed'
     },
     matrix,
     issues: numberedIssues,
+    gate,
+    ...(localeCoverage ? { localeCoverage } : {}),
     ...(ime ? { ime } : {}),
     ...(scenarioReport ? { schemaVersion: 2, scenarios: scenarioReport } : {}),
     ...(executionErrors.length ? { executionErrors } : {})
@@ -693,23 +522,43 @@ if (isMainModule()) {
     const args = parseArgs(process.argv);
     const report = await runQA(args);
 
+    let saved = false;
     if (args.out) {
-      await fs.mkdir(path.dirname(path.resolve(args.out)), { recursive: true });
-      await fs.writeFile(args.out, JSON.stringify(report, null, 2), 'utf8');
+      try {
+        await writeJsonReport(args.out, JSON.stringify(report, null, 2));
+        saved = true;
+      } catch (error) {
+        report.gate = decideGate({ failOn: args.failOn, hasExecutionError: true });
+        report.summary.passed = false;
+        report.executionErrors ??= [];
+        report.executionErrors.push({ probe: 'output', message: redactDiagnostic(error.message) });
+      }
     }
 
     if (args.json) {
       console.log(JSON.stringify(report, null, 2));
     } else {
       console.log(`\n[locale-layout-qa] ${report.url || 'local source'}`);
+      console.log(`Gate: ${report.gate.status} (exit ${report.gate.exitCode})${report.gate.reason ? ` — ${report.gate.reason}` : ''}`);
       const runLabel = report.ime || report.scenarios ? 'Locale QA run(s)' : 'run(s)';
       console.log(
         `Summary: ${report.summary.criticalCount} critical, ${report.summary.warningCount} warning(s) across ${report.summary.runsCompleted} ${runLabel}` +
         (report.summary.cropsSaved ? ` (${report.summary.cropsSaved} crop(s) saved)` : '')
       );
+      if (report.localeCoverage) {
+        const { status, completedRuns, plannedRuns, runs } = report.localeCoverage;
+        console.log(`Page coverage: ${status} (${completedRuns}/${plannedRuns} completed)`);
+        for (const run of runs) {
+          const skipped = Object.entries(run.probes).filter(([, value]) => value === 'skipped').map(([probe]) => probe);
+          if (skipped.length) console.log(`  ${run.locale} @ ${run.viewport}: skipped ${skipped.join(', ')}`);
+          for (const warning of run.evidenceWarnings ?? []) console.log(`  Evidence warning: ${warning}`);
+        }
+      }
       for (const issue of report.issues) {
         const location = issue.file ? `${issue.file}:${issue.line}:${issue.column}` : `${issue.locale} @ ${issue.viewport}`;
         console.log(`  - [${issue.id}][${issue.severity.toUpperCase()}] (${location}) ${issue.code}: ${issue.message}`);
+        if (issue.scenarioId && issue.step != null) console.log(`      Scenario ${issue.scenarioId}, step ${issue.step}${issue.selector ? ` (${issue.selector})` : ''}`);
+        if (issue.recommendation) console.log(`      Next: ${issue.recommendation}`);
       }
       if (report.ime) {
         console.log(`IME Doctor: ${report.ime.status}`);
@@ -749,24 +598,23 @@ if (isMainModule()) {
       for (const error of report.executionErrors || []) {
         console.log(`  - [execution-error] ${error.probe}: ${error.message}`);
       }
-      if (args.out) {
+      if (saved) {
         console.log(`Full JSON report written to: ${args.out}`);
       }
     }
 
-    if (report.executionErrors?.length || report.ime?.status === 'execution-error' ||
-        report.scenarios?.results.some(({ outcome }) => outcome === 'execution_error')) {
-      process.exitCode = 2;
-    } else if (
-      report.ime?.missingRequiredCoverage.length ||
-      report.scenarios?.missingRequiredCoverage.length ||
-      (args.failOn === 'critical' && report.summary.criticalCount > 0) ||
-      (args.failOn === 'warning' && report.summary.totalIssues > 0)
-    ) {
-      process.exitCode = 1;
-    }
+    process.exitCode = report.gate.exitCode;
   } catch (err) {
-    console.error(`[locale-layout-qa] Error: ${redactDiagnostic(err.message)}`);
+    const message = redactDiagnostic(err.code === 'ERR_MODULE_NOT_FOUND'
+      ? `${err.message} Run npm ci to install the locked dependencies.`
+      : err.message);
+    console.error(`[locale-layout-qa] Error: ${message}`);
+    if (process.argv.includes('--json')) {
+      console.log(JSON.stringify({
+        gate: { status: 'execution_error', exitCode: 2, reason: 'cli_error' },
+        executionErrors: [{ probe: 'cli', message }]
+      }, null, 2));
+    }
     process.exitCode = 2;
   }
 }

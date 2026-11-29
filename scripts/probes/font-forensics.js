@@ -7,6 +7,8 @@
  * - Missing or mismatched <html lang> attribute (distinguishing zh-Hant vs zh-Hans)
  */
 
+import { randomUUID } from 'node:crypto';
+
 const CJK_LOCALE_RE = /^(ja|zh|ko)(-|$)/i;
 
 const LEGACY_CJK_SERIF_PATTERNS = [
@@ -90,11 +92,13 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
 
   // 2. CDP platform font inspection on all visible direct-text nodes
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('DOM.enable');
-  await cdp.send('CSS.enable');
-
+  const marker = `data-qa-font-${randomUUID()}`;
+  let markingStarted = false;
   try {
-    const tagged = await page.evaluate((limit) => {
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    markingStarted = true;
+    const tagged = await page.evaluate(({ limit, marker }) => {
       const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
       const NON_ASCII = /[^\x00-\x7F]/;
       const cjkItems = [];
@@ -107,8 +111,8 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
         const tag = el.tagName.toLowerCase();
         if (['script', 'style', 'noscript', 'option', 'optgroup'].includes(tag)) continue;
 
+        if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const style = window.getComputedStyle(el);
-        if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0) continue;
         if (style.clip === 'rect(0px, 0px, 0px, 0px)' || style.clip === 'rect(1px, 1px, 1px, 1px)') continue;
 
         const directText = Array.from(el.childNodes)
@@ -207,7 +211,7 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
       const selected = [...cjkItems, ...nonAsciiItems, ...asciiItems].slice(0, limit);
       return selected.map((entry, idx) => {
         const id = `qa-font-${idx}`;
-        entry.el.setAttribute('data-qa-font-id', id);
+        entry.el.setAttribute(marker, id);
         return {
           id,
           selector: entry.selector,
@@ -218,7 +222,7 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
           rect: entry.rect
         };
       });
-    }, maxNodes);
+    }, { limit: maxNodes, marker });
 
     const { root } = await cdp.send('DOM.getDocument', { depth: 1 });
     const reportedSelectors = new Set();
@@ -226,7 +230,7 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
     for (const item of tagged) {
       const { nodeId } = await cdp.send('DOM.querySelector', {
         nodeId: root.nodeId,
-        selector: `[data-qa-font-id="${item.id}"]`
+        selector: `[${marker}="${item.id}"]`
       });
       if (!nodeId) continue;
 
@@ -314,11 +318,12 @@ export async function runFontForensicsProbe(page, expectedLocale = null, options
         }
       }
     }
-
-    await page.evaluate(() => {
-      document.querySelectorAll('[data-qa-font-id]').forEach((el) => el.removeAttribute('data-qa-font-id'));
-    });
   } finally {
+    if (markingStarted) {
+      await page.evaluate((attr) => {
+        document.querySelectorAll(`[${attr}]`).forEach((el) => el.removeAttribute(attr));
+      }, marker).catch(() => {});
+    }
     await cdp.detach().catch(() => {});
   }
 

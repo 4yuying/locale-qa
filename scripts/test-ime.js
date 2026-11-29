@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import { chromium } from 'playwright';
+import { runImeScenario } from './probes/ime-runtime.js';
 import { runQA } from './run-qa.js';
 import { startDemoServer } from './serve-demo.js';
 
@@ -241,4 +244,144 @@ test('combined pseudo-localization preserves the declared synthetic locale matri
     type === 'keyup' && key === 'ArrowDown' && isComposing
   ));
   assert.deepEqual(report.ime.missingRequiredCoverage, []);
+});
+
+
+test('counter-only checks wait for hydration without collecting draft text', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const state = 'private draft present before the test';
+  await page.setContent(`<input id="target" value="${state}" disabled><p id="counter">Loading</p>
+    <script>
+      setTimeout(() => {
+        document.getElementById('target').disabled = false;
+        document.getElementById('counter').textContent = '0';
+      }, 300);
+    </script>`);
+  const result = await runImeScenario(page, scenario('target', {
+    compositionKey: 'Enter', counterSelector: '#counter', expect: { duringComposition: { actionCount: 0 } }
+  }));
+  assert.equal(result.outcome, 'passed', JSON.stringify(result));
+  assert.ok(result.events.some(({ type, key }) => type === 'keydown' && key === 'Enter'));
+  assert.equal(result.valueEvidence, 'not-requested');
+  assert.equal(result.initial.value, null);
+  assert.ok(!JSON.stringify(result).includes(state));
+  assert.ok(result.events.every((event) => event.data === null));
+
+  const valueCheck = await runImeScenario(page, scenario('target', {
+    text: '追加', expect: { duringComposition: { value: 'expected origin for mismatch evidence' } }
+  }));
+  assert.equal(valueCheck.outcome, 'failed');
+  assert.equal(valueCheck.valueEvidence, 'recorded');
+  assert.match(valueCheck.initial.value, /private draft/);
+  assert.ok(valueCheck.events.some((event) => event.data === '追加'));
+});
+
+test('a canceled composition does not evaluate checkpoints or send a regular Enter', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<input id="target"><p id="counter">0</p><script>
+    const field = document.getElementById('target');
+    const count = document.getElementById('counter');
+    field.addEventListener('compositionstart', (event) => event.preventDefault());
+    field.addEventListener('compositionend', () => count.textContent = '1');
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.isComposing) count.textContent = '2';
+    });
+  </script>`);
+  const result = await runImeScenario(page, scenario('target', {
+    compositionKey: 'Enter', normalKey: 'Enter', counterSelector: '#counter', repeat: 2,
+    expect: { duringComposition: { actionCount: 0 }, afterComposition: { actionCount: 0 }, afterNormalAction: { actionCount: 1 } }
+  }));
+  assert.equal(result.outcome, 'needs-review', JSON.stringify(result));
+  assert.equal(result.actual.length, 0);
+  assert.match(result.notes[0].message, /canceled compositionstart/);
+  assert.deepEqual(result.events.filter(({ type }) => type.startsWith('composition')).map(({ type }) => type),
+    ['compositionstart', 'compositionend']);
+  assert.ok(!result.events.some(({ type }) => type === 'keydown'));
+  assert.equal(await page.locator('#counter').textContent(), '1');
+});
+
+test('synthetic edits expose app changes before insertion and Escape only undoes the synthetic edit', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+
+  async function prepare(onStart) {
+    await page.setContent(`<input id="target" value="existing ">${onStart ? `<script>
+      document.getElementById('target').addEventListener('compositionstart', ${onStart});
+    </script>` : ''}`);
+    await page.locator('#target').evaluate((input) => {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+  }
+
+  const preserve = scenario('target', {
+    text: '日本語', expect: { duringComposition: { value: 'existing 日本語' } }
+  });
+  await prepare('({ target }) => { target.value = ""; }');
+  const broken = await runImeScenario(page, preserve);
+  assert.equal(broken.outcome, 'failed', JSON.stringify(broken));
+  assert.equal(broken.actual[0].observations.value, '日本語');
+
+  await prepare('');
+  const corrected = await runImeScenario(page, preserve);
+  assert.equal(corrected.outcome, 'passed', JSON.stringify(corrected));
+
+  await prepare('({ target }) => { target.value = "updated "; }');
+  const canceled = await runImeScenario(page, scenario('target', {
+    text: '日本語',
+    compositionKey: 'Escape',
+    expect: { duringComposition: { value: 'updated 日本語' }, afterComposition: { value: 'updated ' } }
+  }));
+  assert.equal(canceled.outcome, 'passed', JSON.stringify(canceled));
+});
+
+test('ordinary typing stops when the application moves focus to an unrelated field', async (t) => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<input id="target"><input id="other"><script>
+    document.getElementById('target').addEventListener('input', () => document.getElementById('other').focus(), { once: true });
+  </script>`);
+  const partial = await runImeScenario(page, scenario('target', {
+    type: 'english', text: 'bye', expect: { afterTyping: { value: 'b', focused: false } }
+  }));
+  assert.equal(partial.outcome, 'needs-review');
+  assert.match(partial.notes[0].message, /lost focus/);
+  assert.equal(await page.locator('#target').inputValue(), 'b');
+  assert.equal(await page.locator('#other').inputValue(), '');
+
+  await page.setContent('<input id="target"><input id="other">');
+  const stable = await runImeScenario(page, scenario('target', {
+    type: 'english', text: 'bye', expect: { afterTyping: { value: 'bye', focused: true } }
+  }));
+  assert.equal(stable.outcome, 'passed', JSON.stringify(stable));
+  assert.equal(await page.locator('#other').inputValue(), '');
+});
+
+test('a page exception during navigation cannot count as a passing IME scenario', async (t) => {
+  const server = http.createServer((_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    response.end('<input id="target"><script>throw new Error("Startup fixture failed")</script>');
+  });
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const report = await runQA({
+    checks: 'ime', url: `http://127.0.0.1:${server.address().port}`, viewports: '640x480',
+    imeConfig: {
+      scenarios: [scenario('target', { route: '/fixture' })],
+      requiredCoverage: ['synthetic']
+    }
+  });
+  assert.equal(report.summary.passed, false);
+  assert.equal(report.ime.results[0].outcome, 'execution-error');
+  assert.deepEqual(report.ime.results[0].pageErrors, [{ phase: 'navigation', message: 'Startup fixture failed' }]);
+  assert.deepEqual(report.ime.missingRequiredCoverage, ['synthetic']);
 });

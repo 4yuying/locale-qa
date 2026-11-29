@@ -16,8 +16,9 @@ async function withTimeout(action, timeoutMs) {
 
 // Run by Playwright in the audited document. Retain the original node during a
 // session so the harness cannot accidentally repair a component replacement.
-function installRecorder({ selector, counterSelector, visibilitySelector }) {
+function installRecorder({ selector, counterSelector, visibilitySelector, captureValues }) {
   const inputTypes = new Set(['text', 'search', 'tel', 'url']);
+  const actionKeys = new Set(['Enter', 'Escape', 'ArrowUp', 'ArrowDown']);
   const eventTypes = ['focusin', 'focusout', 'compositionstart', 'compositionupdate',
     'compositionend', 'beforeinput', 'input', 'keydown', 'keyup', 'submit'];
   const nodeIds = new WeakMap();
@@ -47,7 +48,7 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
     return width > 0 && height > 0 && getComputedStyle(node).visibility === 'visible';
   }
 
-  function controlState(node) {
+  function controlState(node, includeValue = true) {
     if (!node) return null;
     if (!nodeIds.has(node)) nodeIds.set(node, ++nextNodeId);
     const state = {
@@ -56,7 +57,7 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
       replaced: node !== original
     };
     if (isTextControl(node)) {
-      state.value = node.value;
+      state.value = includeValue ? node.value : null;
       state.selection = {
         start: node.selectionStart,
         end: node.selectionEnd,
@@ -84,26 +85,47 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
     events.push({
       sequence, iteration, phase,
       type: event.type,
-      key: event.key ?? null,
-      data: event.data ?? null,
+      key: captureValues || actionKeys.has(event.key) ? event.key ?? null : null,
+      data: captureValues ? event.data ?? null : null,
       inputType: event.inputType ?? null,
       isComposing: event.isComposing ?? null,
       compositionActive: composing.has(target),
       isTrusted: event.isTrusted,
-      input: controlState(event.type === 'submit' ? activeInput : target)
+      input: controlState(event.type === 'submit' ? activeInput : target, captureValues)
     });
   }
 
+  function readCounter() {
+    const counter = unique(counterSelector);
+    const text = counter?.textContent.trim() ?? '';
+    return /^\d+$/.test(text) && Number.isSafeInteger(Number(text)) ? Number(text) : null;
+  }
+
+  function counterError() {
+    return `Counter "${counterSelector}" must show a nonnegative integer.`;
+  }
+
+  function isEditable(node) {
+    return isTextControl(node) && isVisible(node) && !node.matches(':disabled') && !node.readOnly;
+  }
+
+  function readiness() {
+    const node = unique(selector);
+    if (!node) return `No element matched input selector "${selector}".`;
+    // Let start() distinguish unsupported editors from controls still loading.
+    if (!isTextControl(node)) return null;
+    if (!isEditable(node)) return `Input "${selector}" must be visible and editable.`;
+    if (counterSelector && readCounter() === null) return counterError();
+    return null;
+  }
+
   function observe() {
-    const input = controlState(unique(selector));
+    const input = controlState(unique(selector), captureValues);
     const observations = { input, value: input?.value ?? null, focused: input?.focused ?? false };
     if (counterSelector) {
-      const counter = unique(counterSelector);
-      const text = counter?.textContent.trim() ?? '';
-      if (!/^\d+$/.test(text) || !Number.isSafeInteger(Number(text))) {
-        throw new Error(`Counter "${counterSelector}" must show a nonnegative integer.`);
-      }
-      observations.actionCount = Number(text);
+      const count = readCounter();
+      if (count === null) throw new Error(counterError());
+      observations.actionCount = count;
     }
     if (visibilitySelector) {
       const element = unique(visibilitySelector);
@@ -115,8 +137,7 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
 
   function activeControl() {
     const node = unique(selector);
-    return isTextControl(node) && node === document.activeElement && isVisible(node) &&
-      !node.matches(':disabled') && !node.readOnly ? node : null;
+    return node === document.activeElement && isEditable(node) ? node : null;
   }
 
   function compositionEvent(target, type, data) {
@@ -144,6 +165,8 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
   }
 
   return {
+    readiness,
+
     start() {
       original = unique(selector);
       if (!isTextControl(original)) {
@@ -169,10 +192,9 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
       const target = activeControl();
       session = null;
       if (!target) return { reason: 'The configured input lost focus or became unavailable before composition.' };
-      const baseline = controlState(target);
-      session = { target, baseline, key, keySent: false, draft: null, updated: false };
+      session = { target, baseline: null, key, keySent: false, draft: null, updated: false };
       if (!compositionEvent(target, 'compositionstart', '')) {
-        return { reason: 'The application canceled compositionstart before the synthetic update.' };
+        return { canceled: true, reason: 'The application canceled compositionstart before the synthetic update.' };
       }
       if (activeControl() !== target) return { reason: 'The input lost focus or was replaced during compositionstart.' };
 
@@ -181,7 +203,10 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
       if (activeControl() !== target) return { reason: 'The input lost focus or was replaced during compositionupdate.' };
       compositionInput(target, 'beforeinput', text);
       if (activeControl() !== target) return { reason: 'The input lost focus or was replaced during beforeinput.' };
-      const { value, selection } = baseline;
+      // App handlers can edit the value or selection before the browser edit.
+      // Insert into the current state so the harness cannot overwrite those changes.
+      session.baseline = controlState(target);
+      const { value, selection } = session.baseline;
       const draft = value.slice(0, selection.start) + text + value.slice(selection.end);
       const caret = selection.start + text.length;
       setValue(target, draft, { start: caret, end: caret, direction: 'none' });
@@ -236,7 +261,11 @@ function installRecorder({ selector, counterSelector, visibilitySelector }) {
 export async function runImeScenario(page, scenario) {
   const { id, type, selector, text, compositionKey, normalKey, expect,
     counterSelector, visibilitySelector, repeat = 1, settleMs = 0, timeoutMs = 3000 } = scenario;
-  const result = { id, mode: 'synthetic', expected: expect, actual: [], events: [], notes: [] };
+  const captureValues = Object.values(expect).flat().some((checkpoint) => Object.hasOwn(checkpoint, 'value'));
+  const result = {
+    id, mode: 'synthetic', expected: expect, actual: [], events: [], notes: [],
+    valueEvidence: captureValues ? 'recorded' : 'not-requested'
+  };
   let recorder;
   let needsReview = false;
   let phase = 'initial';
@@ -245,8 +274,35 @@ export async function runImeScenario(page, scenario) {
     if (pageErrors.length < 5) pageErrors.push({ phase, message: error.message });
   };
 
-  function evaluate(fn, argument) {
-    return withTimeout(recorder.evaluate(fn, argument), timeoutMs);
+  function evaluate(fn, argument, limit = timeoutMs) {
+    return withTimeout(recorder.evaluate(fn, argument), limit);
+  }
+
+  async function waitForReady() {
+    const deadline = Date.now() + timeoutMs;
+    let reason;
+    do {
+      reason = await evaluate((handle) => handle.readiness(), undefined, Math.max(1, deadline - Date.now()));
+      if (reason === null) return;
+      const remaining = deadline - Date.now();
+      if (remaining > 0) await delay(Math.min(30, remaining));
+    } while (Date.now() < deadline);
+    throw new Error(reason);
+  }
+
+  async function typeOnConfiguredInput() {
+    const deadline = Date.now() + timeoutMs;
+    function remainingTime() {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error(`Typing exceeded ${timeoutMs}ms.`);
+      return remaining;
+    }
+    for (const character of text) {
+      if (!await evaluate((handle) => handle.canType(), undefined, remainingTime())) return false;
+      const remaining = remainingTime();
+      await withTimeout(page.keyboard.type(character), remaining);
+    }
+    return true;
   }
 
   async function drainEvents() {
@@ -279,8 +335,10 @@ export async function runImeScenario(page, scenario) {
 
   page.on('pageerror', onPageError);
   try {
-    await page.waitForFunction((css) => document.querySelector(css) !== null, selector, { timeout: timeoutMs });
-    recorder = await withTimeout(page.evaluateHandle(installRecorder, { selector, counterSelector, visibilitySelector }), timeoutMs);
+    recorder = await withTimeout(
+      page.evaluateHandle(installRecorder, { selector, counterSelector, visibilitySelector, captureValues }), timeoutMs
+    );
+    await waitForReady();
     const start = await evaluate((handle) => handle.start());
     if (start.unsupported) {
       result.outcome = 'unsupported';
@@ -294,6 +352,12 @@ export async function runImeScenario(page, scenario) {
         await stage(iteration, 'duringComposition');
         const begin = await evaluate((handle, args) => handle.beginComposition(...args), [text, compositionKey]);
         if (begin.reason) note(iteration, begin.reason, true);
+        if (begin.canceled) {
+          // UI Events terminates a canceled start with an empty compositionend.
+          // The scenario's planned draft and actions were not exercised.
+          await evaluate((handle) => handle.endComposition(''));
+          break;
+        }
         await checkpoint(iteration);
 
         await stage(iteration, 'afterComposition');
@@ -308,12 +372,10 @@ export async function runImeScenario(page, scenario) {
         await checkpoint(iteration);
       } else {
         await stage(iteration, 'afterTyping');
-        if (await evaluate((handle) => handle.canType())) {
-          await withTimeout(page.keyboard.type(text), timeoutMs);
-        } else {
-          note(iteration, 'The configured input was unavailable for ordinary typing.', true);
-        }
+        const allTyped = await typeOnConfiguredInput();
+        if (!allTyped) note(iteration, 'Typing stopped because the configured input lost focus or became unavailable.', true);
         await checkpoint(iteration);
+        if (!allTyped) break;
       }
 
       if (normalKey) {
