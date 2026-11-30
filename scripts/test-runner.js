@@ -128,6 +128,13 @@ async function fixture(t) {
         </script></body></html>`);
       return;
     }
+    if (url.pathname === '/stalled.png') return; // never answers
+    if (url.pathname === '/stalled-image') {
+      response.end(`<html lang="${locale}"><body><p>Stalled tracking pixel below</p>
+        <div style="width:80px;overflow:hidden;white-space:nowrap"><span>Einstellungen verwalten</span></div>
+        <img src="/stalled.png" width="1" height="1" alt=""></body></html>`);
+      return;
+    }
     response.end(`<html lang="${locale}"><p>Welcome</p></html>`);
   });
   await new Promise((resolve, reject) => {
@@ -135,6 +142,7 @@ async function fixture(t) {
     server.listen(0, '127.0.0.1', resolve);
   });
   t.after(async () => {
+    server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(dir, { recursive: true, force: true });
   });
@@ -548,4 +556,19 @@ test('scenario reports locate the failing step and mark results without a read-b
   assert.equal(report.checks.journey.status, 'execution_error');
   assert.equal(report.checks.data.status, 'passed');
   assert.match(report.scenarios.results.find(({ id }) => id === 'display-only').evidenceNote, /does not show that the data was saved/);
+});
+
+test('a stalled subresource does not make a rendered page uncheckable, and coverage says the load was partial', async (t) => {
+  const { url } = await fixture(t);
+  const run = await cli(['--url', `${url}/stalled-image`, '--viewports', '800x600', '--wait-ms', '0']);
+  const report = JSON.parse(run.stdout);
+  // The clipped label is still found, so the run is a finding rather than an execution error.
+  assert.equal(run.code, 1, run.stdout);
+  assert.equal(report.executionErrors, undefined);
+  assert.ok(report.issues.some(({ code }) => code === 'HORIZONTAL_OVERFLOW'));
+  const [pageRun] = report.localeCoverage.runs;
+  assert.equal(pageRun.loadComplete, false);
+  assert.match(pageRun.evidenceWarnings[0], /load event did not fire/);
+  assert.equal(report.checks.locale.complete, false);
+  assert.match(report.checks.locale.detail, /page load event did not finish on 1 run/);
 });
