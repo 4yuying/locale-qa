@@ -84,6 +84,16 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json` を実行してください。Codex・Claude Code などの Agent Skills 対応エージェントへは `npx skills add 4yuying/locale-qa` でスキルを導入し、`.agents/skills/locale-layout-qa` 内で `npm ci && npx playwright install chromium` を 1 回実行できます。別ディレクトリ実行、コーディングエージェント向けプロンプト（`skills/locale-layout-qa/SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
 
+Skill を導入した場合は、アプリのルートディレクトリに戻って実行します:
+
+```bash
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json
+```
+
+エージェントには「まず `.agents/skills/locale-layout-qa/SKILL.md` を読み、アプリのルートで上記コマンドを実行して gate・coverage・issues[] を確認し、根本原因を修正して同じコマンドで再検証する」と指示してください。導入版 Skill が提供する npm スクリプトは `qa` と `serve:demo` のみで、回帰テスト（`npm test`）にはソースコードの checkout が必要です。
+
 ---
 
 ## チェック項目と検証範囲
@@ -162,4 +172,4 @@ npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 
 ## ヘルプ・コントリビューション・ライセンス
 
-CLI オプションは `npm run qa -- --help`、回帰テストは `npm test` で確認できます。不具合報告時は再現コマンド、ブラウザ、ロケール、テストデータを用いたレポート抜粋を添えてください。[MIT ライセンス](./LICENSE)
+CLI オプションは `npm run qa -- --help`、回帰テストはソースコードの checkout で `npm test` を実行して確認できます。不具合報告時は再現コマンド、ブラウザ、ロケール、テストデータを用いたレポート抜粋を添えてください。[MIT ライセンス](./LICENSE)

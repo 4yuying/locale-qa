@@ -1,6 +1,6 @@
 {
   "name": "locale-layout-qa",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Multilingual web testing for developers and coding agents.",
   "type": "module",
   "bin": {
@@ -29,7 +29,7 @@
     "rtl",
     "pseudo-localization"
   ],
-  "author": "clark970417-eng",
+  "author": "4yuying",
   "license": "MIT",
   "dependencies": {
     "@babel/parser": "7.29.14",

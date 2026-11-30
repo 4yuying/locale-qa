@@ -23,11 +23,16 @@ Use Locale QA to reproduce multilingual web regressions, identify the affected e
 
 Install dependencies once inside this skill directory (for example `.agents/skills/locale-layout-qa` after `npx skills add 4yuying/locale-qa`, or a cloned `locale-qa/` checkout) with `npm ci` and `npx playwright install chromium` (on Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`). Run `npm run serve:demo` in a separate terminal inside the skill directory for the demo commands below. The broken demo is expected to exit with status `1`.
 
+The installed skill provides two npm scripts: `npm run qa` and `npm run serve:demo`. Regression tests (`npm test`), the docs check, and the bundle sync tool need a source checkout of the repository (`git clone https://github.com/4yuying/locale-qa`).
+
 When auditing a **separate application repository**, run `node /path/to/locale-layout-qa/scripts/run-qa.js ... --json` (or `node .agents/skills/locale-layout-qa/scripts/run-qa.js ... --json` if installed in the project) from the target application directory so `--out`, `--crop-dir`, `--scenario-config`, and `--ime-config` resolve relative to the application checkout while stdout stays pure parseable JSON. Inside the skill directory or `locale-qa/`, use `node scripts/run-qa.js ... --json` or `npm run --silent qa -- ... --json` (avoid plain `npm run qa` with `--json`, because npm prints a command banner before stdout).
 
 ```bash
+# Run from your application root after `npx skills add 4yuying/locale-qa`.
+# With a cloned checkout, use /path/to/locale-qa/scripts/run-qa.js instead.
+
 # Single URL audit with 24px-padded element crops (pure JSON on stdout)
-node /path/to/locale-qa/scripts/run-qa.js \
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
   --url "http://127.0.0.1:4173/broken.html" \
   --viewports "1280x800,390x844" \
   --crop-dir "./qa-crops" \
@@ -35,7 +40,7 @@ node /path/to/locale-qa/scripts/run-qa.js \
   --json
 
 # Multi-locale matrix audit (query | path | cookie | storage)
-node /path/to/locale-qa/scripts/run-qa.js \
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
   --url "http://127.0.0.1:5173" \
   --locales "en,ja,zh-Hant,de,ar" \
   --locale-mode query \
@@ -47,7 +52,7 @@ node /path/to/locale-qa/scripts/run-qa.js \
   --json
 
 # +35% pseudo-localization stress test
-node /path/to/locale-qa/scripts/run-qa.js \
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
   --url "http://127.0.0.1:4173/fixed.html" \
   --pseudo-loc \
   --out "./qa-pseudo-report.json" \
