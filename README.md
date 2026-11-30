@@ -74,6 +74,12 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 
 `broken.html` intentionally embeds multilingual defects. Expect **exit code `1`** (confirming detection works), `qa-report.json` in `locale-qa/`, and cropped PNGs under `locale-qa/qa-shots/`. In the reference demo environment with CJK fonts installed, this run reports `7 critical, 0 warning(s)` and saves `6` element crops; exact counts can vary across operating systems and installed system fonts, so inspect `issues[]`, `gate`, and `localeCoverage`.
 
+**Reading the terminal report** (top to bottom):
+
+- `Gate:` the verdict and exit code, with the reason (findings over `--fail-on`, missing required coverage, or an execution error) and any **partial coverage**.
+- `Checks run:` one line per selected module: `passed`, `failed` (defects found), `execution_error`, `skipped`, `not_configured`, `unsupported`, `manual_required`, or `needs_review`. Only `passed` and `failed` are conclusive.
+- Each finding: `[ID][SEVERITY] (locale @ viewport) CODE: message`, then `Next:` (a suggested fix) and `Image:` (the crop, when `--crop-dir` is set). Selectors and `pixelBudget` are in the JSON `issues[]`.
+
 4. **Re-run under the same viewport on the fixed demo** to confirm a clean pass (**exit code `0`**):
 
 ```bash
@@ -108,7 +114,8 @@ node /path/to/locale-qa/scripts/run-qa.js \
 - `--out`, `--crop-dir`, `--screenshot-dir`, `--scenario-config`, and `--ime-config` resolve relative to your **current working directory**. Inside config JSON files, `"adapter"` and `"sourceFiles"` resolve relative to the config file itself.
 - `--ready-selector` waits up to 10 seconds for the first visible match (use it when translations or client bundles load asynchronously).
 - Bare `--url` runs read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution. IME and stateful data/Unicode/journey/a11y checks require `--ime-config` or `--scenario-config`.
-- `--checks all` runs page checks plus every **configured** IME/scenario module; unconfigured modules report `skipped` or `not_configured`. Enforce required modules with `--require-coverage` (or `"requiredCoverage"` in JSON).
+- `--checks all` runs page checks plus every **configured** IME/scenario module; unconfigured modules report `not_configured`, and the gate line shows `partial coverage` with their names (JSON: `gate.coverage: "partial"`, `gate.incompleteChecks`). Exit stays `0` unless you enforce modules with `--require-coverage` (or `"requiredCoverage"` in JSON).
+- `--pseudo-loc` runs page checks once per viewport on pseudo-localized text; combined with `--locales`, the locale list applies to IME and scenario jobs (the report says so in `checks.locale.detail`).
 - After fixing issues in your app, re-run the **exact same command** and confirm `exit 0` and clean `coverage`.
 
 See [Using Locale QA on Your Own App, with Coding Agents, and in CI](./references/ci-integration.md) and the runnable [external scenario config example](./references/examples/external-app-scenarios.json).
@@ -199,11 +206,11 @@ The JSON report records rule codes, selectors or source lines, pixel budgets, an
 
 | Exit | Meaning |
 | --- | --- |
-| `0` | Configured gates passed. Inspect `coverage` to verify which checks actually ran (`not_run` exits `0` when no required coverage is set). |
+| `0` | Configured gates passed. Read `checks` and `gate.coverage` (`complete` / `partial` / `none`) to see which checks actually ran (`not_run` exits `0` when no required coverage is set). |
 | `1` | Findings met the `--fail-on` severity threshold (default: `critical`) or required coverage (`--require-coverage` / IME `requiredCoverage`) was missing. |
 | `2` | CLI usage, configuration, browser/network failure, or uncaught page JavaScript error observed during navigation, readiness, probes, IME, or scenario steps (`execution_error`; `--fail-on none` never suppresses exit `2`). |
 
-Check `gate.exitCode` and `gate.reason`, then inspect `executionErrors`, `localeCoverage`, `ime.coverage`, and `scenarios.coverage` (`criticalCount === 0` alone does not confirm full coverage). Default `--url` runs collect uncaught page `pageerror` exceptions during navigation, readiness, and probe execution (up to 5 retained per run in `localeCoverage.runs[].pageErrors` and `executionErrors`, without treating ordinary `console.error()` logs as execution errors or claiming coverage of errors thrown after the check finishes). Pages returning HTTP 404/500 report `HTTP_ERROR_STATUS` and skip content probes; partial matrix failures keep completed runs and exit `2`.
+Check `gate.exitCode`, `gate.reason` and `gate.coverage`, then the per-module `checks` summary, `executionErrors`, `localeCoverage`, `ime.coverage`, and `scenarios.coverage` (`criticalCount === 0` alone does not confirm full coverage). Data and Unicode scenarios that pass without asserting a read-back source (`api`, `storage`, or `adapter`) carry an `evidenceNote` saying persistence was not shown. Default `--url` runs collect uncaught page `pageerror` exceptions during navigation, readiness, and probe execution (up to 5 retained per run in `localeCoverage.runs[].pageErrors` and `executionErrors`, without treating ordinary `console.error()` logs as execution errors or claiming coverage of errors thrown after the check finishes). Pages returning HTTP 404/500 report `HTTP_ERROR_STATUS` and skip content probes; partial matrix failures keep completed runs and exit `2`.
 
 ### Example: Bug Casebook (`raw-roundtrip`)
 
@@ -229,7 +236,7 @@ In the broken run (exit `1`), the API returns HTTP `200`, yet `api_readback` dro
 
 Use test accounts and synthetic data. Screenshots are opt-in and mask form controls and elements marked `data-private`; JSON reports redact common credential keys and support step-level `redact: true`, though readable page text or selected scenario values may still appear—review reports before sharing.
 
-- **Testing Locale QA itself:** this repository's [CI workflow](./.github/workflows/ci.yml) runs `test:demo`, `test:ime`, and `test:scenarios` in parallel jobs.
+- **Testing Locale QA itself:** this repository's [CI workflow](./.github/workflows/ci.yml) runs `test:demo`, `test:ime`, and `test:scenarios` in parallel jobs, plus a skill-bundle sync check (`npm run check:skill`).
 - **Integrating into your own repository's GitHub Actions:** copy [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) and follow [references/ci-integration.md](./references/ci-integration.md) (pins a verified commit SHA of `4yuying/locale-qa`, explains private-repo read token setup, waits for app readiness, enforces required coverage without `continue-on-error`, and uploads failure artifacts).
 
 ---

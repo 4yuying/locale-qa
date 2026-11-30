@@ -112,11 +112,11 @@ URL만 전달하면 읽기 전용 **페이지 검사**(`--locales` 행렬 검사
 
 ![exit 1 증거 화면: 전체 페이지 빨간 테두리 캡처, button.btn-de 24px 확대 캡처, 7건의 치명적 결함을 보여 주는 CLI 요약, 140px 대 248px JSON pixelBudget](./references/images/02-evidence-report-crop-annotated.png)
 
-JSON 보고서에는 규칙 코드, 선택자 또는 소스 위치, 픽셀 예산, 증거 출처(`dom`, `request_payload`, `api_readback`, `browser_storage`, `browser_accessibility`, `adapter`)가 기록되며 터미널 요약에도 시나리오 증거 출처와 기대값·관측값이 표시됩니다(`redact: true` 마스킹 유지). 표준 출력에 JSON만 필요하면 `node scripts/run-qa.js … --json` 또는 `npm run --silent qa -- … --json`을 사용하세요.
+JSON 보고서에는 규칙 코드, 선택자 또는 소스 위치, 픽셀 예산, 증거 출처(`dom`, `request_payload`, `api_readback`, `browser_storage`, `browser_accessibility`, `adapter`)가 기록되며 터미널 요약에도 시나리오 증거 출처와 기대값·관측값이 표시됩니다(`redact: true` 마스킹 유지). 터미널 요약은 `Gate:`(판정·종료 코드·사유·부분 커버리지), `Checks run:`(모듈별 `passed`/`failed`/`execution_error`/`skipped`/`not_configured`/`unsupported`/`manual_required`/`needs_review`; 확정 결과는 `passed`와 `failed`뿐), 각 결과(`Next:` 수정 제안, `Image:` 캡처) 순으로 표시됩니다. 표준 출력에 JSON만 필요하면 `node scripts/run-qa.js … --json` 또는 `npm run --silent qa -- … --json`을 사용하세요.
 
 | 종료 코드 | 의미 |
 | --- | --- |
-| `0` | 설정한 기준을 통과했습니다(실제 실행 범위는 `coverage`에서 반드시 확인하세요). |
+| `0` | 설정한 기준을 통과했습니다(실제 실행 범위는 `checks`와 `gate.coverage`(`complete`/`partial`/`none`)에서 반드시 확인하세요. 설정되지 않은 모듈이 있으면 Gate 줄에 `partial coverage`가 표시됩니다). |
 | `1` | 지정한 `--fail-on` 심각도 기준에 도달했거나 필수 커버리지가 누락되었습니다. |
 | `2` | 인수·설정 오류, 브라우저/네트워크 실패 또는 탐색·준비·프로브·시나리오 관찰 중 발생한 처리되지 않은 페이지 JavaScript 예외(`execution_error`. `--fail-on none`으로도 숨겨지지 않으며 일반 `console.error()`만으로는 실패하지 않습니다). |
 

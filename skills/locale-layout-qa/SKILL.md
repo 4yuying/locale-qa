@@ -108,7 +108,7 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--locale-mode` | `none` / `query` | `none`, `query`, `path`, `cookie`, or `storage` |
 | `--locale-param` | `lang` | Query param, cookie name, or `localStorage` key |
 | `--viewports` | `1280x800,390x844` | Comma-separated `WxH` viewport list |
-| `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing |
+| `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing (page checks run once per viewport; `--locales` still applies to IME and scenario jobs) |
 | `--ready-selector` | *(disabled)* | Wait up to 10 seconds for the first visible match of a page-ready marker |
 | `--wait-ms` | `150` | Extra settle delay before waiting for fonts (0–30000 ms) |
 | `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
@@ -121,7 +121,8 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--screenshot-dir` | *(disabled)* | Save full-page annotated PNG screenshots for failing viewports |
 | `--fail-on` | `critical` | Exit non-zero on `critical`, `warning`, or `none` |
 
-- Exit `0` means the configured gate found no blocking result. Read `gate` for the applied threshold and exit code. Inspect `localeCoverage` and any IME or scenario coverage for the evidence actually collected. `not_run` with exit 0 means no completed optional check.
+- Exit `0` means the configured gate found no blocking result. Read `gate` for the applied threshold and exit code, then `gate.coverage` (`complete`, `partial`, or `none`) and `gate.incompleteChecks`. The `checks` object gives one status per selected module (`passed`, `failed`, `execution_error`, `skipped`, `not_configured`, `unsupported`, `manual_required`, `needs_review`); only `passed` and `failed` are conclusive. Do not report a module as verified unless its `checks` entry is `complete`. `not_run` with exit 0 means no completed optional check.
+- A passing data or Unicode scenario with an `evidenceNote` asserted no read-back source; it does not show the value was saved. Synthetic IME results do not cover native OS input methods, and `a11y` results do not cover screen readers.
 - Exit `1` means findings reached the failure threshold or required coverage is missing.
 - Exit `2` means invalid arguments or configuration, browser/network failure, readiness failure, or an uncaught page JavaScript error (`execution_error`). `--fail-on none` applies only to finding severity and never turns exit `2` into exit `0`.
 
