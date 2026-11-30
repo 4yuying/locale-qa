@@ -26,9 +26,9 @@ Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使�
 
 既存のインストールやスクリプトとの互換性のため、npm パッケージ名、CLI 名、スキル ID は `locale-layout-qa` のままです。Node.js 22 以降が必要です。
 
-[![Locale QA カバーバナー：ドイツ語ボタンの切り詰めを示す赤枠切り抜き（TEXT_TRUNCATED +108px, exit 1）および開発者修正後の検証通過画面（0 critical, exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA カバーバナー：ドイツ語ボタンの切り詰めを示す赤枠切り抜き（TEXT_TRUNCATED +108px, exit 1）および開発者修正後の検証通過画面（0 critical, exit 0）](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/ja/#videos)
 
-<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">42 秒の紹介動画（MP4、1280×720）</a> · 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/ja/#videos">Locale QA の Web サイトで 42 秒の紹介動画を見る（字幕付き）</a> · <a href="./references/media/locale-qa-intro.mp4">リポジトリ内の MP4</a>（GitHub ではダウンロードのみ）· 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 再現できる不具合
 
@@ -43,16 +43,13 @@ Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使�
 *Locale QA は構造化された証拠の報告と再検証のみを行い、ソースコードを自動変更しません。上の修正は開発者またはコーディングエージェントが適用したものです。*
 
 
-<table>
-  <tr>
-    <th width="50%">修正前：<code>demo/broken.html</code>（exit 1）</th>
-    <th width="50%">修正後：<code>demo/fixed.html</code>（exit 0）</th>
-  </tr>
-  <tr>
-    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="4 つの不具合に番号を付けた broken デモ：切れたドイツ語ボタン、重なったバッジ、未置換のプレースホルダーと露出した翻訳キー、左から右に表示されたアラビア語"></a></td>
-    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="同じ 1280×800 での fixed デモ：完全なドイツ語ラベル、間隔のあるバッジ、右から左のアラビア語、CSS／HTML の変更、再実行で 0 critical・exit 0"></a></td>
-  </tr>
-</table>
+<p><strong>修正前：<code>demo/broken.html</code>（exit 1）</strong></p>
+
+<p><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="4 つの不具合に番号を付けた broken デモ：切れたドイツ語ボタン、重なったバッジ、未置換のプレースホルダーと露出した翻訳キー、左から右に表示されたアラビア語"></a></p>
+
+<p><strong>修正後：<code>demo/fixed.html</code>（exit 0）</strong></p>
+
+<p><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="同じ 1280×800 での fixed デモ：完全なドイツ語ラベル、間隔のあるバッジ、右から左のアラビア語、CSS／HTML の変更、再実行で 0 critical・exit 0"></a></p>
 
 <sub>画像をクリックすると原寸で表示します。ほかの事例：<a href="./references/locale-bug-casebook.md">不具合事例集（broken／fixed 22 組）</a> · <a href="./references/showcase.md">ショーケース</a></sub>
 

@@ -1,6 +1,6 @@
 # Locale QA — Getting-Started Tutorial
 
-Companion written guide for the 2:30 tutorial video ([locale-qa-tutorial.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) · [English subtitles](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.en.srt) · [繁體中文字幕](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.zh-TW.srt)).
+Companion written guide for the 2:30 tutorial video ([watch with subtitles on the website](https://locale-qa.4yuying.tech/?lang=en#videos) · [MP4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) · [English subtitles](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.en.srt) · [繁體中文字幕](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.zh-TW.srt)).
 
 [English Walkthrough](#english-walkthrough) · [繁體中文文字版步驟](#繁體中文文字版步驟) · [Visual Showcase](./showcase.md)
 
