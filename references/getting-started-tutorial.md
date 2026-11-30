@@ -26,7 +26,7 @@ npm run qa -- --help
 ```
 
 - While `4yuying/locale-qa` is private, clone with authenticated GitHub access (for example `gh repo clone 4yuying/locale-qa`).
-- On Linux or CI runners, run `npx playwright install --with-deps chromium` and install CJK sans-serif fonts (`fonts-noto-cjk`).
+- First-time `npx playwright install chromium` downloads Chromium once (duration depends on network speed). On Linux or CI runners, run `npx playwright install --with-deps chromium` and install CJK sans-serif fonts (`fonts-noto-cjk`). Once dependencies and Chromium are ready, running the `broken.html` → `fixed.html` demo checks below takes only a few seconds.
 
 ### Step 2 — Start the built-in local demo server
 
@@ -168,7 +168,7 @@ npm run qa -- --help
 ```
 
 - 若 `4yuying/locale-qa` 仍為私人專案，請使用已授權方式複製（例如 `gh repo clone 4yuying/locale-qa`）。
-- 在 Linux 或 CI 環境請執行 `npx playwright install --with-deps chromium` 並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。
+- 首次執行 `npx playwright install chromium` 會下載一次 Chromium（耗時視網路速度而定）。在 Linux 或 CI 環境請執行 `npx playwright install --with-deps chromium` 並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。依賴與瀏覽器就緒後，執行下方 `broken.html` → `fixed.html` 示範檢查僅需數秒。
 
 ### 步驟 2：啟動內建本機示範伺服器
 

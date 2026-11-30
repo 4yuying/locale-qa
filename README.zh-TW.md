@@ -2,19 +2,28 @@
 
 [![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
 
-**為開發者與程式開發代理（coding agent）打造的多語網站測試工具。**
+**抓出只在其他語言才會出現的 Bug。**
 
-*測試應用程式在不同語言下的實際表現。*
+*給開發者與程式開發代理（coding agent）的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。*
+
+[線上互動示範](https://locale-qa.4yuying.tech/zh-TW/#layout-example) · [快速開始](#快速開始) · [專案與 CI 接入](./references/ci-integration.md) · [視覺展示](./references/showcase.md)  
+語言：[English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建置的本機 CLI 測試工具，用於檢查網頁在不同語系下的版面文字顯示、輸入處理、資料保存、使用者流程與無障礙計算結果，並產生可重現的 JSON 報告、終端機摘要與選用的元素裁切圖，方便開發者與 coding agent 定位問題並重跑驗證。
 
-[English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
-
 為維持既有安裝與腳本相容，npm 套件名稱、CLI bin 與 skill ID 保留為 `locale-layout-qa`。需要 Node.js 22 以上。
 
-[![Locale QA 封面橫幅，搭配標語「Test how your app behaves across languages.」，右側並列真實的德文按鈕截斷紅框裁切圖（TEXT_TRUNCATED +108px，exit 1）與開發者修正後的通過畫面（0 critical，exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA 封面橫幅，右側並列真實的德文按鈕截斷紅框裁切圖（TEXT_TRUNCATED +108px，exit 1）與開發者修正後的通過畫面（0 critical，exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42 秒產品介紹影片：** [開啟／下載 MP4](./references/media/locale-qa-intro.mp4)（`1280×720`）· 字幕：[English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [完整視覺展示與素材索引](./references/showcase.md)
+> **42 秒產品介紹影片：** [開啟／下載 MP4](./references/media/locale-qa-intro.mp4)（`1280×720`）· 字幕：[English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [前往線上互動示範](https://locale-qa.4yuying.tech/zh-TW/#layout-example)
+
+### 三層能力，同一套 CLI
+
+| 層級 | 執行方式 | 驗證重點 |
+| --- | --- | --- |
+| **1. 直接網址檢查** | `--url <url>`（免設定） | 版面溢出、省略號截斷、元素重疊、CJK 字型檢查、外洩翻譯鍵、未替換插值、RTL 方向與未捕捉 JS `pageerror` |
+| **2. 狀態與情境檢查** | `--ime-config` / `--scenario-config` | 合成 IME 組字保護、語系數字／日期／DST、Unicode `api_readback` 讀回、使用者流程與 CDP 無障礙計算樹 |
+| **3. Agent 與 CI 門檻** | `--json`、`--crop-dir`、`--require-coverage` | 純 JSON stdout、選擇器與像素預算證據、明確覆蓋率報告，以及穩定結束碼（`0` / `1` / `2`） |
 
 ---
 
@@ -46,7 +55,7 @@ npx playwright install chromium
 ```
 
 - 若 `4yuying/locale-qa` 仍為私人專案，請以已授權方式複製（例如 `gh repo clone 4yuying/locale-qa` 或 SSH）。
-- 在 Linux 或 CI 環境請改用 `npx playwright install --with-deps chromium`，並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。
+- 首次執行 `npx playwright install chromium` 會下載一次 Chromium（耗時視網路速度而定）。在 Linux 或 CI 環境請改用 `npx playwright install --with-deps chromium`，並安裝無襯線 CJK 字型（如 `fonts-noto-cjk`）。依賴與瀏覽器就緒後，執行下方 `broken.html` → `fixed.html` 僅需數秒。
 
 2. **在第一個終端機（`locale-qa/` 目錄內）啟動內建示範伺服器**：
 
