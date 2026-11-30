@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   skill-bundle:
-    name: Skill bundle in sync
+    name: Skill bundle and docs
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -21,6 +21,7 @@ jobs:
         with:
           node-version: '22.23.5'
       - run: npm run check:skill
+      - run: npm run check:docs
 
   verify:
     name: Test / ${{ matrix.suite }}

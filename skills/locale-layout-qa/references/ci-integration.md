@@ -2,7 +2,7 @@
 
 This guide covers checking a **separate application repository** (Path B), handing Locale QA to a **coding agent** (Path C), and wiring Locale QA into **your own repository's GitHub Actions** (Path D).
 
-For first-time installation and the built-in demo (`broken.html` / `fixed.html`), start with the [README Quick Start](../README.md#quick-start) or the [Getting-Started Tutorial](./getting-started-tutorial.md).
+For first-time installation and the built-in demo (`broken.html` / `fixed.html`), start with the [README Quick Start](https://github.com/4yuying/locale-qa/blob/main/README.md#quick-start) or the [Getting-Started Tutorial](./getting-started-tutorial.md).
 
 ---
 
@@ -87,7 +87,7 @@ After fixing defects in your application, re-run the **exact same command** and 
 
 ## 2. Use with a coding agent
 
-Locale QA ships an [Agent Skills](https://agentskills.io/specification)-compliant skill in [`skills/locale-layout-qa/SKILL.md`](../skills/locale-layout-qa/SKILL.md). You can either install it directly with the official `skills` CLI:
+Locale QA ships an [Agent Skills](https://agentskills.io/specification)-compliant skill in [`skills/locale-layout-qa/SKILL.md`](../SKILL.md). You can either install it directly with the official `skills` CLI:
 
 ```bash
 npx skills add 4yuying/locale-qa
@@ -97,7 +97,7 @@ cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
 or point your coding agent directly to a cloned `locale-qa` checkout:
 
 1. Give your agent:
-   - The path to your `locale-qa` checkout and its [`skills/locale-layout-qa/SKILL.md`](../skills/locale-layout-qa/SKILL.md).
+   - The path to your `locale-qa` checkout and its [`skills/locale-layout-qa/SKILL.md`](../SKILL.md).
    - Your application directory, start command (or already-running loopback URL), and any `qa/scenarios.json` or `qa/ime.json`.
 2. Always invoke `--json` in a way that keeps stdout pure JSON:
    - **From any directory (recommended):** `node /path/to/locale-qa/scripts/run-qa.js --url ... --json`

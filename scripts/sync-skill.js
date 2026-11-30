@@ -90,7 +90,40 @@ function buildExpectedFiles() {
     }
   }
 
+  rewriteBundleLinks(files);
   return files;
+}
+
+const REPO_BLOB_URL = 'https://github.com/4yuying/locale-qa/blob/main/';
+
+// Maps a repository path to its location inside the skill bundle, if bundled.
+function bundlePathFor(repoPath, files) {
+  if (repoPath === 'skills/locale-layout-qa/SKILL.md') return 'SKILL.md';
+  return files.has(repoPath) ? repoPath : null;
+}
+
+// Reference Markdown is copied without images/, media/ or the root README.
+// Point links at bundled copies where they exist and at the repository
+// otherwise, so the installed skill has no dangling relative links.
+function rewriteBundleLinks(files) {
+  for (const [rel, buf] of files.entries()) {
+    if (!rel.startsWith('references' + path.sep) || !rel.endsWith('.md')) continue;
+    const fromDir = path.posix.dirname(rel.split(path.sep).join('/'));
+    const text = buf.toString('utf8').replace(
+      /(\]\(|(?:src|href)=")(\.{1,2}\/[^)"\s#]+)(#[^)"\s]*)?/g,
+      (match, prefix, target, hash = '') => {
+        const repoPath = path.posix.normalize(path.posix.join(fromDir, target));
+        if (repoPath.startsWith('..')) return match;
+        const bundled = bundlePathFor(repoPath, files);
+        if (bundled) {
+          const relative = path.posix.relative(fromDir, bundled);
+          return `${prefix}${relative.startsWith('.') ? relative : `./${relative}`}${hash}`;
+        }
+        return `${prefix}${REPO_BLOB_URL}${repoPath}${hash}`;
+      }
+    );
+    files.set(rel, Buffer.from(text, 'utf8'));
+  }
 }
 
 const expected = buildExpectedFiles();

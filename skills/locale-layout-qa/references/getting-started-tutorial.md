@@ -1,6 +1,6 @@
 # Locale QA — Getting-Started Tutorial
 
-Companion written guide for the 2:30 tutorial video ([locale-qa-tutorial.mp4](./media/locale-qa-tutorial.mp4) · [English subtitles](./media/locale-qa-tutorial.en.srt) · [繁體中文字幕](./media/locale-qa-tutorial.zh-TW.srt)).
+Companion written guide for the 2:30 tutorial video ([locale-qa-tutorial.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) · [English subtitles](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.en.srt) · [繁體中文字幕](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.zh-TW.srt)).
 
 [English Walkthrough](#english-walkthrough) · [繁體中文文字版步驟](#繁體中文文字版步驟) · [Visual Showcase](./showcase.md)
 
@@ -49,7 +49,7 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
   --out qa-report.json
 ```
 
-![Annotated defective demo page broken.html](./images/01-layout-defect-annotated.png)
+![Annotated defective demo page broken.html](https://github.com/4yuying/locale-qa/blob/main/references/images/01-layout-defect-annotated.png)
 
 **Expected result:**
 
@@ -65,7 +65,7 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 
 ### Step 4 — Read a finding and its visual crop
 
-![Annotated CLI summary, red-boxed screenshot, 24px element crop, and JSON pixelBudget](./images/02-evidence-report-crop-annotated.png)
+![Annotated CLI summary, red-boxed screenshot, 24px element crop, and JSON pixelBudget](https://github.com/4yuying/locale-qa/blob/main/references/images/02-evidence-report-crop-annotated.png)
 
 Open `qa-report.json` and inspect `issues[0]` (`LLQA-001`):
 
@@ -99,7 +99,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --out qa-report-fixed.json
 ```
 
-![Annotated fixed.html verification passing with 0 critical issues and exit code 0](./images/03-after-fix-verified-annotated.png)
+![Annotated fixed.html verification passing with 0 critical issues and exit code 0](https://github.com/4yuying/locale-qa/blob/main/references/images/03-after-fix-verified-annotated.png)
 
 **Expected result:** `Gate: passed (exit 0)`, `Summary: 0 critical, 0 warning(s) across 1 run(s)`, `Page coverage: passed (1/1 completed)`.
 
@@ -127,7 +127,7 @@ Read-only page checks run with `--url` alone. Interactive and persistence checks
 Configure scenarios for your own app using:
 - [IME Doctor guide](./ime-doctor.md)
 - [Scenario Doctors guide](./scenario-doctors.md) & [minimal scenario example](./scenario-example.json)
-- [skills/locale-layout-qa/SKILL.md](../skills/locale-layout-qa/SKILL.md) (for coding agents)
+- [skills/locale-layout-qa/SKILL.md](../SKILL.md) (for coding agents)
 
 ### Step 7 — Audit your own app, connect a coding agent, or add CI
 
@@ -228,7 +228,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   ```
   故障版會以結束碼 `1` 結束，終端機會直接印出 `Evidence: api_readback (HTTP 200)` 與預期／觀察值差異；修復版則為結束碼 `0`。
 
-請參閱 [IME Doctor 指南](./ime-doctor.md)、[情境設定指南](./scenario-doctors.md)、[最小設定範例](./scenario-example.json) 與 [skills/locale-layout-qa/SKILL.md](../skills/locale-layout-qa/SKILL.md) 建立自己的情境設定。
+請參閱 [IME Doctor 指南](./ime-doctor.md)、[情境設定指南](./scenario-doctors.md)、[最小設定範例](./scenario-example.json) 與 [skills/locale-layout-qa/SKILL.md](../SKILL.md) 建立自己的情境設定。
 
 ### 步驟 7：檢查自己的網站、交給 Coding Agent 與接入 CI
 
