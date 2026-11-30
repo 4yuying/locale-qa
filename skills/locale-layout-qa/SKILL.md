@@ -1,6 +1,8 @@
 ---
 name: locale-layout-qa
 description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification. Scenario doctors cover locale data, Unicode and international forms, user journeys, and multilingual accessibility.
+license: MIT
+compatibility: Requires Node.js 22+, npm, and Playwright Chromium (run `npm ci` and `npx playwright install chromium` inside the skill directory; on Linux, install `fonts-noto-cjk` for CJK checks).
 ---
 
 # Locale QA
@@ -19,9 +21,9 @@ Use Locale QA to reproduce multilingual web regressions, identify the affected e
 
 ## Quick Start
 
-Install inside the `locale-qa` checkout with `npm ci` and `npx playwright install chromium` (on Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`). Run `npm run serve:demo` in a separate terminal inside `locale-qa/` for the demo commands below. The broken demo is expected to exit with status `1`.
+Install dependencies once inside this skill directory (for example `.agents/skills/locale-layout-qa` after `npx skills add 4yuying/locale-qa`, or a cloned `locale-qa/` checkout) with `npm ci` and `npx playwright install chromium` (on Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`). Run `npm run serve:demo` in a separate terminal inside the skill directory for the demo commands below. The broken demo is expected to exit with status `1`.
 
-When auditing a **separate application repository**, run `node /path/to/locale-qa/scripts/run-qa.js ... --json` from the target application directory so `--out`, `--crop-dir`, `--scenario-config`, and `--ime-config` resolve relative to the application checkout while stdout stays pure parseable JSON. Inside `locale-qa/`, use `node scripts/run-qa.js ... --json` or `npm run --silent qa -- ... --json` (avoid plain `npm run qa` with `--json`, because npm prints a command banner before stdout).
+When auditing a **separate application repository**, run `node /path/to/locale-layout-qa/scripts/run-qa.js ... --json` (or `node .agents/skills/locale-layout-qa/scripts/run-qa.js ... --json` if installed in the project) from the target application directory so `--out`, `--crop-dir`, `--scenario-config`, and `--ime-config` resolve relative to the application checkout while stdout stays pure parseable JSON. Inside the skill directory or `locale-qa/`, use `node scripts/run-qa.js ... --json` or `npm run --silent qa -- ... --json` (avoid plain `npm run qa` with `--json`, because npm prints a command banner before stdout).
 
 ```bash
 # Single URL audit with 24px-padded element crops (pure JSON on stdout)

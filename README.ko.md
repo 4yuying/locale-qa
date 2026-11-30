@@ -68,7 +68,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json`을 실행하세요. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
+별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json`을 실행하세요. Codex·Claude Code 등 Agent Skills 호환 에이전트에는 `npx skills add 4yuying/locale-qa`로 스킬을 설치한 뒤 `.agents/skills/locale-layout-qa`에서 `npm ci && npx playwright install chromium`을 한 번 실행할 수 있습니다. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`skills/locale-layout-qa/SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
 
 ---
 
@@ -100,7 +100,7 @@ URL만 전달하면 읽기 전용 **페이지 검사**(`--locales` 행렬 검사
 | **비주얼 쇼케이스 및 자료 목록** | [references/showcase.md](./references/showcase.md) — 주석 스크린샷 3종, 유니코드 재조회 GIF, 다이어그램 및 자산 표 |
 | **결함 사례집 (22쌍)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — `data`, `unicode`, `journey`, `a11y` 결함/수정 대조 사례 |
 | **시나리오 및 IME 가이드** | [시나리오 가이드](./references/scenario-doctors.md) · [최소 설정 예제](./references/scenario-example.json) · [IME 가이드](./references/ime-doctor.md) |
-| **코딩 에이전트 스킬 및 CLI 옵션** | [SKILL.md](./SKILL.md) — 수정 루프 절차 및 전체 [CLI 옵션 표](./SKILL.md#cli-options--exit-codes) |
+| **코딩 에이전트 스킬 및 CLI 옵션** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) — 수정 루프 절차 및 전체 [CLI 옵션 표](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
 
 ---
 

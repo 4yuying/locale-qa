@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locale Journey Casebook</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1.5rem auto; max-width: 37rem; padding: 0 1rem; }
+    label, output, iframe { display: block; margin-block: .5rem; }
+    input, select, textarea, button { font: inherit; }
+    textarea, iframe { display: block; max-width: 100%; }
+    iframe { width: 100%; box-sizing: border-box; border: 1px solid #737373; }
+    :focus-visible { outline: 3px solid #135be6; outline-offset: 2px; }
+  </style>
+  <script src="/casebook-journey.js" type="module"></script>
+</head>
+<body>
+  <main>
+    <h1 lang="en">Locale Journey Casebook</h1>
+    <p id="variant" lang="en"></p>
+    <section id="cart-case" hidden>
+      <label for="language" id="language-label">Interface language</label>
+      <select id="language">
+        <option value="en" lang="en">English</option>
+        <option value="ja" lang="ja">日本語</option>
+      </select>
+      <h2 id="cart-title">Your cart</h2>
+      <p><span id="cart-item">tea-set-01</span></p>
+      <label for="quantity" id="quantity-label">Quantity</label>
+      <input id="quantity" type="number" min="1" value="1">
+      <label for="draft" id="draft-label">Delivery note</label>
+      <textarea id="draft" rows="3" cols="32"></textarea>
+      <button type="button" id="cart-save">Save order</button>
+      <output id="cart-status" role="status"></output>
+    </section>
+    <section id="country-case" hidden>
+      <form id="address-form" novalidate>
+        <label for="country">Address country</label>
+        <select id="country">
+          <option value="CY">Cyprus</option>
+          <option value="US">United States</option>
+          <option value="CA">Canada</option>
+        </select>
+        <div id="region-row" hidden>
+          <label for="region">State</label>
+          <input id="region" aria-describedby="address-status">
+        </div>
+        <button type="submit" id="address-save">Save shipping address</button>
+        <output id="address-status" role="status"></output>
+      </form>
+    </section>
+    <section id="embed-case" hidden>
+      <label for="embed-language" id="embed-language-label">Interface language</label>
+      <select id="embed-language">
+        <option value="en" lang="en">English</option>
+        <option value="ar" lang="ar">العربية</option>
+      </select>
+      <h2 id="booking-title">Book a visit</h2>
+      <iframe id="booking-widget" title="Local booking preview"></iframe>
+      <output id="embed-status" role="status"></output>
+    </section>
+  </main>
+</body>
+</html>

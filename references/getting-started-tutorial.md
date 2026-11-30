@@ -127,7 +127,7 @@ Read-only page checks run with `--url` alone. Interactive and persistence checks
 Configure scenarios for your own app using:
 - [IME Doctor guide](./ime-doctor.md)
 - [Scenario Doctors guide](./scenario-doctors.md) & [minimal scenario example](./scenario-example.json)
-- [SKILL.md](../SKILL.md) (for coding agents)
+- [skills/locale-layout-qa/SKILL.md](../skills/locale-layout-qa/SKILL.md) (for coding agents)
 
 ### Step 7 — Audit your own app, connect a coding agent, or add CI
 
@@ -228,7 +228,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   ```
   故障版會以結束碼 `1` 結束，終端機會直接印出 `Evidence: api_readback (HTTP 200)` 與預期／觀察值差異；修復版則為結束碼 `0`。
 
-請參閱 [IME Doctor 指南](./ime-doctor.md)、[情境設定指南](./scenario-doctors.md)、[最小設定範例](./scenario-example.json) 與 [SKILL.md](../SKILL.md) 建立自己的情境設定。
+請參閱 [IME Doctor 指南](./ime-doctor.md)、[情境設定指南](./scenario-doctors.md)、[最小設定範例](./scenario-example.json) 與 [skills/locale-layout-qa/SKILL.md](../skills/locale-layout-qa/SKILL.md) 建立自己的情境設定。
 
 ### 步驟 7：檢查自己的網站、交給 Coding Agent 與接入 CI
 

@@ -1,0 +1,35 @@
+{
+  "sourceFiles": ["ime.js"],
+  "requiredCoverage": ["static", "synthetic"],
+  "scenarios": [
+    {
+      "id": "chat-faulty",
+      "route": "/ime.html",
+      "type": "compose",
+      "selector": "#chat-faulty",
+      "text": "日本語",
+      "compositionKey": "Enter",
+      "normalKey": "Enter",
+      "counterSelector": "#chat-faulty-count",
+      "expect": {
+        "duringComposition": { "actionCount": 0, "value": "日本語", "focused": true },
+        "afterNormalAction": { "actionCount": 1 }
+      },
+      "recommendation": "Check composition state before sending on Enter, then verify that ordinary Enter still sends exactly once."
+    },
+    {
+      "id": "chat-corrected",
+      "route": "/ime.html",
+      "type": "compose",
+      "selector": "#chat-corrected",
+      "text": "日本語",
+      "compositionKey": "Enter",
+      "normalKey": "Enter",
+      "counterSelector": "#chat-corrected-count",
+      "expect": {
+        "duringComposition": { "actionCount": 0, "value": "日本語", "focused": true },
+        "afterNormalAction": { "actionCount": 1 }
+      }
+    }
+  ]
+}

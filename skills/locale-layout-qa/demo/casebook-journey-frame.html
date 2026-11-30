@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local booking preview</title>
+</head>
+<body>
+  <main>
+    <p id="booking-slot">13:00</p>
+    <button type="button" id="book">Choose this slot</button>
+    <output id="booking-status" role="status"></output>
+  </main>
+  <script>
+    const lang = new URLSearchParams(location.search).get('language') === 'ar' ? 'ar' : 'en';
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    const book = document.getElementById('book');
+    if (lang === 'ar') {
+      book.textContent = 'اختر هذا الموعد';
+      document.title = 'معاينة الحجز المحلية';
+    }
+    book.addEventListener('click', () => {
+      document.getElementById('booking-status').textContent = lang === 'ar' ? 'تم اختيار الموعد' : 'Slot selected';
+    });
+    window.parent.postMessage({ type: 'casebook-booking-ready', language: lang }, location.origin);
+  </script>
+</body>
+</html>

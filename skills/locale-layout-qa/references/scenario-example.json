@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "requiredCoverage": ["journey"],
+  "scenarios": [
+    {
+      "id": "document-language",
+      "module": "journey",
+      "route": "/fixed.html",
+      "environment": {
+        "uiLanguage": "zh-TW",
+        "browserLocale": "ja-JP",
+        "browserTimeZone": "Asia/Taipei"
+      },
+      "steps": [
+        {
+          "op": "assert",
+          "source": "dom",
+          "selector": "html",
+          "read": "attr",
+          "attribute": "lang",
+          "expected": "zh-TW"
+        }
+      ]
+    }
+  ]
+}

@@ -114,7 +114,16 @@ node /path/to/locale-qa/scripts/run-qa.js \
 
 ## 交給 Coding Agent 使用
 
-Locale QA 將代理操作規範直接放在 [`SKILL.md`](./SKILL.md)（不需額外 skill 安裝指令）。請提供 Agent 兩個路徑：`locale-qa/`（讀取 `SKILL.md`）與你的專案目錄。
+透過官方 `skills` CLI 一行安裝 `locale-layout-qa` Agent Skill（支援 Codex、Claude Code、Cursor、Antigravity、GitHub Copilot 等符合 [Agent Skills 規格](https://agentskills.io/specification) 的代理），再於安裝目錄內執行一次依賴安裝：
+
+```bash
+npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
+```
+
+*（Linux 環境請改用 `npx playwright install --with-deps chromium` 並安裝 `fonts-noto-cjk`。）*
+
+若使用 `git clone` 方式，也可直接提供 Agent 兩個路徑：`locale-qa/`（讀取 [`skills/locale-layout-qa/SKILL.md`](./skills/locale-layout-qa/SKILL.md)）與你的專案目錄。
 
 取得純 JSON stdout 時請直接呼叫 `node` 或使用 `npm run --silent qa`（避免一般 `npm run qa` 印出 npm 指令橫幅破壞 JSON 解析）：
 
@@ -129,7 +138,7 @@ npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x
 可直接複製給 Coding Agent 的提示詞（將路徑與網址換成你的環境）：
 
 ```text
-請先閱讀 /path/to/locale-qa/SKILL.md，接著檢查我在 /path/to/my-web-app 的網頁專案：
+請先閱讀 /path/to/locale-qa/skills/locale-layout-qa/SKILL.md，接著檢查我在 /path/to/my-web-app 的網頁專案：
 1. 確認本機測試伺服器已在 http://127.0.0.1:3000 啟動（若未啟動，使用合成測試資料啟動它）。
 2. 在 /path/to/my-web-app 目錄內執行 Locale QA 並輸出純 JSON：
    node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --ready-selector '#app-ready' --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
@@ -170,7 +179,7 @@ npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x
 | **問題案例庫（22 組對照）** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — 涵蓋 `data`、`unicode`、`journey`、`a11y` 的故障版與修復版 |
 | **情境與 IME 指南** | [情境設定指南](./references/scenario-doctors.md) · [最小設定範例](./references/scenario-example.json) · [外部應用情境範例](./references/examples/external-app-scenarios.json) · [IME Doctor 指南](./references/ime-doctor.md) |
 | **自有網站、Agent 與 CI 接入指南** | [references/ci-integration.md](./references/ci-integration.md) · [使用者專案 GitHub Actions 範例](./references/examples/user-ci-locale-qa.yml) |
-| **Coding Agent 技能與參數表** | [SKILL.md](./SKILL.md) — 代理閉環修復流程與完整 [CLI 選項對照](./SKILL.md#cli-options--exit-codes) |
+| **Coding Agent 技能與參數表** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) — 代理閉環修復流程與完整 [CLI 選項對照](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
 
 ---
 

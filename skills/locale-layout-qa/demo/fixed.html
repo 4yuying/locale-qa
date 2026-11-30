@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fixed Multilingual UI Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    button, input, select, textarea { font-family: inherit; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .btn-de {
+      min-width: 140px;
+      max-width: 100%;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      padding: 10px 16px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .cjk-block {
+      margin-top: 16px;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+    .badge-row {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .badge-a {
+      padding: 6px 12px;
+      background: #dbeafe;
+      border-radius: 6px;
+    }
+    .badge-b {
+      padding: 6px 12px;
+      background: #fee2e2;
+      border-radius: 6px;
+    }
+    .ar-block {
+      margin-top: 16px;
+      padding: 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      text-align: start;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Multilingual Checkout Demo (Fixed)</h1>
+
+    <p class="greeting">Welcome back, Clark! You have 3 notifications.</p>
+
+    <button class="btn-de">Datenschutzeinstellungen verwalten</button>
+
+    <p class="upgrade-cta">Upgrade to Pro</p>
+
+    <p class="cjk-block">繁體中文介面採用現代無襯線字體堆疊，在各種螢幕寬度下都能保持清晰易讀。</p>
+
+    <div class="badge-row">
+      <span class="badge-a">Pro Plan</span>
+      <span class="badge-b">20% Off</span>
+    </div>
+
+    <div class="ar-block" dir="rtl" lang="ar">مرحباً بك في لوحة التحكم متعددة اللغات</div>
+  </main>
+</body>
+</html>
