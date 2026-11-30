@@ -485,3 +485,67 @@ test('default page checks capture uncaught JS pageerrors, redact secrets, ignore
   assert.equal(burstReport.localeCoverage.runs[0].pageErrorCount, 7);
   assert.equal(burstReport.executionErrors.length, 5);
 });
+
+test('reports show which checks actually ran, so a zero-finding run is not mistaken for full coverage', async (t) => {
+  const { dir, url } = await fixture(t);
+
+  // Page checks only: the one selected module completed, so coverage is complete.
+  const pageOnly = JSON.parse((await cli(['--url', url, '--viewports', '800x600'])).stdout);
+  assert.equal(pageOnly.gate.status, 'passed');
+  assert.equal(pageOnly.gate.coverage, 'complete');
+  assert.deepEqual(Object.keys(pageOnly.checks), ['locale']);
+  assert.equal(pageOnly.checks.locale.complete, true);
+
+  // --checks all without configs still exits 0 (compatible), but every unconfigured module is named.
+  const all = await cli(['--checks', 'all', '--url', url, '--viewports', '800x600']);
+  assert.equal(all.code, 0);
+  const allReport = JSON.parse(all.stdout);
+  assert.equal(allReport.gate.status, 'passed');
+  assert.equal(allReport.gate.coverage, 'partial');
+  assert.deepEqual(allReport.gate.incompleteChecks, ['ime', 'data', 'unicode', 'journey', 'a11y']);
+  assert.equal(allReport.checks.ime.status, 'not_configured');
+  assert.equal(allReport.checks.data.status, 'not_configured');
+  const allText = await cliRaw(['--checks', 'all', '--url', url, '--viewports', '800x600']);
+  assert.match(allText.stdout, /Gate: passed \(exit 0\) — partial coverage — not fully checked: ime, data, unicode, journey, a11y/);
+  assert.match(allText.stdout, /Checks run:\n\s+locale\s+passed/);
+
+  // An HTTP error skips content probes; the run is a finding, not complete page coverage.
+  const missing = JSON.parse((await cli(['--url', `${url}/missing`, '--viewports', '800x600'])).stdout);
+  assert.equal(missing.checks.locale.status, 'failed');
+  assert.equal(missing.checks.locale.complete, false);
+  assert.match(missing.checks.locale.detail, /content probes skipped on 1 run/);
+
+  // Findings below the threshold are stated in the gate line rather than silently passing.
+  const config = path.join(dir, 'ime-static.json');
+  await fs.writeFile(config, JSON.stringify({ sourceFiles: [fileURLToPath(new URL('../demo/ime.js', import.meta.url))] }));
+  const belowThreshold = await cliRaw(['--checks', 'ime', '--ime-config', config]);
+  assert.equal(belowThreshold.code, 0);
+  assert.match(belowThreshold.stdout, /\d+ finding\(s\) reported; --fail-on critical does not block them/);
+
+  // Pseudo-localization with --locales says that page checks ran once.
+  const pseudo = JSON.parse((await cli(['--url', url, '--viewports', '800x600', '--locales', 'en,ja', '--pseudo-loc'])).stdout);
+  assert.deepEqual(pseudo.matrix.map(({ locale }) => locale), ['pseudo']);
+  assert.match(pseudo.checks.locale.detail, /pseudo-localization runs once per viewport; --locales en,ja applies to IME and scenario jobs/);
+});
+
+test('scenario reports locate the failing step and mark results without a read-back source', async (t) => {
+  const { dir, url } = await fixture(t);
+  const config = path.join(dir, 'steps.json');
+  await fs.writeFile(config, JSON.stringify({ scenarios: [
+    { id: 'missing-control', module: 'journey', route: '/multi-ready', timeoutMs: 300, steps: [
+      { op: 'click', selector: '#not-on-page' },
+      { op: 'assert', source: 'dom', selector: 'body', read: 'visible', expected: true }
+    ] },
+    { id: 'display-only', module: 'data', route: '/multi-ready', steps: [
+      { op: 'assert', source: 'dom', selector: 'html', read: 'lang', expected: 'en' }
+    ] }
+  ] }));
+  const run = await cliRaw(['--checks', 'journey,data', '--url', url, '--viewports', '800x600', '--scenario-config', config]);
+  assert.equal(run.code, 2);
+  assert.match(run.stdout, /\[journey\]\[execution_error\] missing-control @ 800x600: locator\.click: Timeout 300ms exceeded\.\n\s+At step 1: click #not-on-page/);
+  assert.match(run.stdout, /\[data\]\[passed\] display-only @ 800x600\n\s+Note: No read-back source/);
+  const report = JSON.parse((await cli(['--checks', 'journey,data', '--url', url, '--viewports', '800x600', '--scenario-config', config])).stdout);
+  assert.equal(report.checks.journey.status, 'execution_error');
+  assert.equal(report.checks.data.status, 'passed');
+  assert.match(report.scenarios.results.find(({ id }) => id === 'display-only').evidenceNote, /does not show that the data was saved/);
+});

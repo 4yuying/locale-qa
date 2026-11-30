@@ -408,5 +408,11 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
       }
     }
   }
+  if (['data', 'unicode'].includes(scenario.module) && outcome === 'passed' &&
+      !result.steps.some(({ op, evidence }) => op === 'assert' && evidence?.source &&
+        !['dom', 'request_payload', 'browser_accessibility'].includes(evidence.source))) {
+    // A page value or an outgoing payload does not show what the server kept.
+    result.evidenceNote = 'No read-back source (api, storage or adapter) was asserted, so this result does not show that the data was saved.';
+  }
   return { ...result, outcome };
 }
