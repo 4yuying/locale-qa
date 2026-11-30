@@ -1,13 +1,26 @@
-# Locale QA
+<p align="center">
+  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA ロゴ：虫眼鏡の中の地球">
+</p>
 
-[![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
+<h1 align="center">Locale QA</h1>
 
-**別の言語だけで起きるバグを見つける。**
+<p align="center">
+  <strong>別の言語だけで起きるバグを見つける。</strong><br>
+  開発者とコーディングエージェント向けの多言語 Web テスト。再現可能な証拠で不具合を調査し、修正を再検証できます。
+</p>
 
-*開発者とコーディングエージェント向けの多言語 Web テスト。再現可能な証拠で不具合を調査し、修正を再検証できます。*
+<p align="center">
+  <a href="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main" alt="main ブランチの CI 状態"></a>
+</p>
 
-[インタラクティブデモ](https://locale-qa.4yuying.tech/ja/#layout-example) · [クイックスタート](#クイックスタート) · [CI 連携ドキュメント](./references/ci-integration.md) · [ショーケース](./references/showcase.md)  
-言語：[English](./README.md) · [繁體中文](./README.zh-TW.md) · [한국어](./README.ko.md)
+<p align="center">
+  <a href="#クイックスタート">クイックスタート</a> ·
+  <a href="#チェック項目と検証範囲">チェック項目</a> ·
+  <a href="./references/showcase.md">動画とショーケース</a> ·
+  <a href="./references/ci-integration.md">自分のアプリと CI</a> ·
+  <a href="https://locale-qa.4yuying.tech/ja/#layout-example">Web サイト</a><br>
+  <a href="./README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ko.md">한국어</a>
+</p>
 
 Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使ったローカル CLI テストツールです。言語や地域設定による表示、入力、データ保存、ユーザー操作、アクセシビリティの変化を検証し、不具合の調査と修正後の再確認に使える JSON レポートと任意の切り抜き画像を生成します。
 
@@ -15,17 +28,7 @@ Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使�
 
 [![Locale QA カバーバナー：ドイツ語ボタンの切り詰めを示す赤枠切り抜き（TEXT_TRUNCATED +108px, exit 1）および開発者修正後の検証通過画面（0 critical, exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42 秒の製品紹介動画：** [MP4 を開く／ダウンロード](./references/media/locale-qa-intro.mp4)（`1280×720`）· 字幕：[English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [オンラインでデモを試す](https://locale-qa.4yuying.tech/ja/#layout-example)
-
-### 3 つの層を 1 つの CLI で
-
-| 層 | 実行方法 | 得られる検証 |
-| --- | --- | --- |
-| **1. URL 直接チェック** | `--url <url>`（設定不要） | はみ出し、切り詰め、要素重なり、CJK フォント、キー露出、未展開プレースホルダー、RTL 方向、未処理 JS `pageerror` |
-| **2. 設定付きシナリオ検証** | `--ime-config` / `--scenario-config` | 合成 IME 変換、数値・日付・DST、Unicode `api_readback` 読み戻し、ユーザーフロー、CDP 計算済みアクセシビリティ |
-| **3. エージェント & CI ゲート** | `--json`, `--crop-dir`, `--require-coverage` | 純粋 JSON 標準出力、セレクタ＋ピクセル予算の証拠、明示的なカバレッジ、安定した終了コード（`0` / `1` / `2`） |
-
----
+<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">42 秒の紹介動画（MP4、1280×720）</a> · 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 再現できる不具合
 
@@ -38,6 +41,20 @@ Locale QA は、Playwright・Chromium・Chrome DevTools Protocol（CDP）を使�
 ![Locale QA の動作ループ：broken.html でドイツ語ボタンの切り詰めと 24px 切り抜き・pixelBudget JSON を検出（exit 1）し、開発者またはエージェントによる CSS 修正後に fixed.html で 0 critical（exit 0）を確認する様子](./references/images/locale-qa-layout-evidence.gif)
 
 *Locale QA は構造化された証拠の報告と再検証のみを行い、ソースコードを自動変更しません。上の修正は開発者またはコーディングエージェントが適用したものです。*
+
+
+<table>
+  <tr>
+    <th width="50%">修正前：<code>demo/broken.html</code>（exit 1）</th>
+    <th width="50%">修正後：<code>demo/fixed.html</code>（exit 0）</th>
+  </tr>
+  <tr>
+    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="4 つの不具合に番号を付けた broken デモ：切れたドイツ語ボタン、重なったバッジ、未置換のプレースホルダーと露出した翻訳キー、左から右に表示されたアラビア語"></a></td>
+    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="同じ 1280×800 での fixed デモ：完全なドイツ語ラベル、間隔のあるバッジ、右から左のアラビア語、CSS／HTML の変更、再実行で 0 critical・exit 0"></a></td>
+  </tr>
+</table>
+
+<sub>画像をクリックすると原寸で表示します。ほかの事例：<a href="./references/locale-bug-casebook.md">不具合事例集（broken／fixed 22 組）</a> · <a href="./references/showcase.md">ショーケース</a></sub>
 
 ---
 
@@ -73,6 +90,12 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 ---
 
 ## チェック項目と検証範囲
+
+| 層 | 実行方法 | 得られる検証 |
+| --- | --- | --- |
+| **1. URL 直接チェック** | `--url <url>`（設定不要） | はみ出し、切り詰め、要素重なり、CJK フォント、キー露出、未展開プレースホルダー、RTL 方向、未処理 JS `pageerror` |
+| **2. 設定付きシナリオ検証** | `--ime-config` / `--scenario-config` | 合成 IME 変換、数値・日付・DST、Unicode `api_readback` 読み戻し、ユーザーフロー、CDP 計算済みアクセシビリティ |
+| **3. エージェント & CI ゲート** | `--json`, `--crop-dir`, `--require-coverage` | 純粋 JSON 標準出力、セレクタ＋ピクセル予算の証拠、明示的なカバレッジ、安定した終了コード（`0` / `1` / `2`） |
 
 | 分野 | 検出・検証の例 | 実行方法 |
 | --- | --- | --- |

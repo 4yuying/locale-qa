@@ -1,45 +1,60 @@
-# Locale QA
+<p align="center">
+  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA logo: a globe inside a magnifying glass">
+</p>
 
-[![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
+<h1 align="center">Locale QA</h1>
 
-**Catch bugs that only appear in another language.**
+<p align="center">
+  <strong>Catch bugs that only appear in another language.</strong><br>
+  A local CLI that checks web apps across locales and reports reproducible evidence for developers and coding agents.
+</p>
 
-*Multilingual web testing for developers and coding agents, with reproducible evidence to investigate failures and verify fixes.*
+<p align="center">
+  <a href="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+</p>
 
-[Live interactive demo](https://locale-qa.4yuying.tech/?lang=en#layout-example) · [Quick start](#quick-start) · [Docs & CI](./references/ci-integration.md) · [Showcase](./references/showcase.md)  
-Languages: [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#what-it-checks">What it checks</a> ·
+  <a href="./references/showcase.md">Videos &amp; showcase</a> ·
+  <a href="./references/ci-integration.md">Own app &amp; CI</a> ·
+  <a href="https://locale-qa.4yuying.tech/?lang=en#layout-example">Website</a><br>
+  <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
+</p>
 
-Locale QA is a local CLI testing tool built on Playwright, Chromium, and Chrome DevTools Protocol (CDP). It checks how web apps render translated text, handle input, preserve localized data, and complete user journeys across locales—producing reproducible JSON reports, terminal summaries, and optional element crops so developers and coding agents can investigate failures and re-verify fixes.
+[![Locale QA cover: a clipped German button reported as TEXT_TRUNCATED with exit code 1, then the fixed demo passing with 0 critical findings and exit code 0. Click to open the 42-second intro video.](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-The npm package, CLI bin, and skill ID retain the name `locale-layout-qa` for compatibility with existing installations and scripts. Requires Node.js 22 or later.
+<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">Watch the 42-second intro (MP4, 1280×720)</a> · Subtitles: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
-[![Locale QA cover banner alongside a real red-boxed crop of a clipped German button failing with TEXT_TRUNCATED (+108px, exit 1) and the fixed demo passing with 0 critical issues (exit 0) after developer or agent edits](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+Locale QA runs Playwright, Chromium and the Chrome DevTools Protocol (CDP) against your pages and configured user flows. It writes a terminal summary, a JSON report and optional element crops, and exits `0`, `1` or `2` so the same command works by hand, in CI, or for a coding agent. It reports problems; it does not change your code.
 
-> **42-second product intro:** [Watch / download MP4](./references/media/locale-qa-intro.mp4) (`1280×720`) · Subtitles: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [Try the interactive demo online](https://locale-qa.4yuying.tech/?lang=en#layout-example)
+The npm package, CLI bin and skill ID keep the name `locale-layout-qa` for compatibility. Requires Node.js 22 or later.
 
-### Three layers, one CLI
+## See it in action
 
-| Layer | How you run it | What it gives you |
-| --- | --- | --- |
-| **1. Direct URL checks** | `--url <url>` (zero config) | Layout overflow, ellipsis clipping, sibling collisions, CJK font forensics, leaked keys, unresolved placeholders, RTL direction, and uncaught JS `pageerror` |
-| **2. Configured stateful checks** | `--ime-config` / `--scenario-config` | Synthetic IME composition, localized numbers/dates/DST, Unicode `api_readback` round-trips, user journeys, and CDP computed accessibility |
-| **3. Coding agents & CI gates** | `--json`, `--crop-dir`, `--require-coverage` | Pure JSON stdout, selector + pixel-budget evidence, explicit coverage reports, and deterministic exit codes (`0` / `1` / `2`) |
+![Looping animation: Locale QA finds a clipped German button on broken.html, shows the 24px element crop and pixelBudget JSON (exit 1), then reports 0 critical findings on fixed.html (exit 0) after the CSS is fixed](./references/images/locale-qa-layout-evidence.gif)
 
----
+<sub>Recorded against the built-in demo with the Quick Start commands below. The fix between the two runs was made by a developer or coding agent.</sub>
 
-## Problems you can reproduce
+## Problems it catches
 
-- A translated German button clips its label (`TEXT_TRUNCATED`, +108px) alongside colliding badges, leaked keys, legacy CJK font fallback, and missing RTL direction. [Layout demo](./demo/broken.html)
 - Confirming an IME candidate with Enter sends a chat message too early in a synthetic IME scenario. [IME example report](./references/ime-example-report.json)
 - A localized amount changes when edited, saved, or reloaded. [Bug Casebook](./references/locale-bug-casebook.md#cases)
 - Switching country hides a field checkout still requires, or switching language leaves an accessible name in the previous language. [Bug Casebook](./references/locale-bug-casebook.md#cases)
 - An API responds with HTTP 200 on save, yet `api_readback` drops a supplementary Han character (`𠮷`) and parts of a joined emoji (`👩🏽‍💻`). [Bug Casebook](./references/locale-bug-casebook.md#cases)
 
-![Looping animation of Locale QA detecting a clipped German button on broken.html with a 24px element crop and pixelBudget JSON (exit 1), then confirming 0 critical findings (exit 0) on fixed.html after a developer or coding agent applies the CSS fix](./references/images/locale-qa-layout-evidence.gif)
+<table>
+  <tr>
+    <th width="50%">Before: <code>demo/broken.html</code> (exit 1)</th>
+    <th width="50%">After the fix: <code>demo/fixed.html</code> (exit 0)</th>
+  </tr>
+  <tr>
+    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="Broken demo page with four numbered defects: a clipped German button, overlapping badges, unresolved placeholders with a leaked key, and Arabic text rendered left to right"></a></td>
+    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="Fixed demo page at the same 1280×800 viewport: full German label, spaced badges, right-to-left Arabic, the CSS and HTML changes, and the re-run reporting 0 critical findings and exit 0"></a></td>
+  </tr>
+</table>
 
-*Locale QA reports structured evidence and re-verifies under the same conditions—it does not edit your source files automatically. Fixes shown above are applied by a developer or coding agent.*
-
----
+<sub>Click an image for full size. More cases: <a href="./references/locale-bug-casebook.md">Bug Casebook (22 broken/fixed pairs)</a> · <a href="./references/showcase.md">Showcase</a>.</sub>
 
 ## Quick start
 
@@ -93,9 +108,33 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 - **`ERR_CONNECTION_REFUSED`:** verify Terminal 1 (or your app server) is running and reachable at the exact host/port.
 - **Config error or uncaught page exception (`exit 2`):** inspect `executionErrors` and `localeCoverage` in the report to distinguish CLI/config errors, network failures, readiness timeouts, and uncaught JS `pageerror` exceptions.
 
----
+## What it checks
 
-## Check your own site
+**Good fit:** a web app that ships in several languages, a team that wants a repeatable check before release or in CI, or a coding agent that needs selectors, pixel budgets and exit codes to fix and re-verify a localization bug. **Not a replacement for:** translation review, full WCAG audits, screen-reader testing, or testing in Safari and Firefox.
+
+| Layer | How you run it | What it gives you |
+| --- | --- | --- |
+| **1. Direct URL checks** | `--url <url>` (zero config) | Layout overflow, ellipsis clipping, sibling collisions, CJK font forensics, leaked keys, unresolved placeholders, RTL direction, and uncaught JS `pageerror` |
+| **2. Configured stateful checks** | `--ime-config` / `--scenario-config` | Synthetic IME composition, localized numbers/dates/DST, Unicode `api_readback` round-trips, user journeys, and CDP computed accessibility |
+| **3. Coding agents & CI gates** | `--json`, `--crop-dir`, `--require-coverage` | Pure JSON stdout, selector + pixel-budget evidence, explicit coverage reports, and deterministic exit codes (`0` / `1` / `2`) |
+
+| Area | Examples | Mode |
+| --- | --- | --- |
+| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs | Direct URL (`--url`) |
+| Translation integrity | Leaked i18n keys (text, placeholders, button `<input value>`, `aria-label`), unresolved placeholders (`{name}`, `{{count}}`, `{0}`, `%s`, ICU), U+FFFD corruption, and RTL direction | Direct URL (`--url`) |
+| IME input | Static JS/TS/JSX/TSX scan plus synthetic IME scenarios for premature submit/dismiss, draft rewrite, and focus loss | `--ime-config` |
+| Numbers & dates | Canonical decimals, localized separators, currency, percentage scale, unit conversion, calendar dates, instants, and DST transitions | `--scenario-config` (`data`) |
+| Unicode & forms | API read-back round-trips, grapheme/byte/UTF-16 truncation boundaries, normalization, canonical search/dedup, mononyms, and country field rules | `--scenario-config` (`unicode`) |
+| User journeys | Draft/cart persistence across language switches, country-dependent required fields, and embedded iframe language sync | `--scenario-config` (`journey`) |
+| Accessibility | Chromium CDP computed accessible names, descriptions, roles, states, error relations, and focus after language changes | `--scenario-config` (`a11y`) |
+
+![Three-column capability matrix distinguishing Locale QA direct page checks (layout, CDP fonts, translation integrity, pseudo-localization), configured scenario checks (synthetic IME, data, Unicode read-back, journeys, computed accessibility), and checks requiring manual verification (native OS IME, screen readers, Safari/Firefox, live delivery)](./references/images/locale-qa-verification-scope.svg)
+
+*Editable diagram source: [locale-qa-verification-scope.mmd](./references/images/locale-qa-verification-scope.mmd).*
+
+A bare `--url` runs read-only **page checks** (including multi-locale matrices via `--locales` and `+35%` stress testing via `--pseudo-loc`). **Scenarios** exercise real inputs, submissions, storage read-back, and flows via `--scenario-config` (`--checks data,unicode,journey,a11y`) or `--ime-config` (`--checks ime`). Pass `--checks all` to combine page checks and configured scenarios in a single report.
+
+### Check your own site
 
 You do not need to move your app into `locale-qa/`. Keep `locale-qa/` installed once, start your own app in **your application directory** (**Terminal 1**), and invoke `scripts/run-qa.js` from **your application directory** (**Terminal 2**):
 
@@ -120,9 +159,7 @@ node /path/to/locale-qa/scripts/run-qa.js \
 
 See [Using Locale QA on Your Own App, with Coding Agents, and in CI](./references/ci-integration.md) and the runnable [external scenario config example](./references/examples/external-app-scenarios.json).
 
----
-
-## Use with a coding agent
+### Use with a coding agent
 
 Install the `locale-layout-qa` Agent Skill into your project (works with Codex, Claude Code, Cursor, Antigravity, GitHub Copilot, and other [Agent Skills](https://agentskills.io/specification)-compatible agents), then install its local Node/Playwright dependencies once:
 
@@ -159,42 +196,18 @@ Then check my web app in /path/to/my-web-app:
 5. Re-run with the exact same arguments and report the final exit code, verified coverage, and any manual OS checks still needed.
 ```
 
----
-
-## What it checks & verification scope
-
-| Area | Examples | Mode |
-| --- | --- | --- |
-| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs | Direct URL (`--url`) |
-| Translation integrity | Leaked i18n keys (text, placeholders, button `<input value>`, `aria-label`), unresolved placeholders (`{name}`, `{{count}}`, `{0}`, `%s`, ICU), U+FFFD corruption, and RTL direction | Direct URL (`--url`) |
-| IME input | Static JS/TS/JSX/TSX scan plus synthetic IME scenarios for premature submit/dismiss, draft rewrite, and focus loss | `--ime-config` |
-| Numbers & dates | Canonical decimals, localized separators, currency, percentage scale, unit conversion, calendar dates, instants, and DST transitions | `--scenario-config` (`data`) |
-| Unicode & forms | API read-back round-trips, grapheme/byte/UTF-16 truncation boundaries, normalization, canonical search/dedup, mononyms, and country field rules | `--scenario-config` (`unicode`) |
-| User journeys | Draft/cart persistence across language switches, country-dependent required fields, and embedded iframe language sync | `--scenario-config` (`journey`) |
-| Accessibility | Chromium CDP computed accessible names, descriptions, roles, states, error relations, and focus after language changes | `--scenario-config` (`a11y`) |
-
-![Three-column capability matrix distinguishing Locale QA direct page checks (layout, CDP fonts, translation integrity, pseudo-localization), configured scenario checks (synthetic IME, data, Unicode read-back, journeys, computed accessibility), and checks requiring manual verification (native OS IME, screen readers, Safari/Firefox, live delivery)](./references/images/locale-qa-verification-scope.svg)
-
-*Editable diagram source: [locale-qa-verification-scope.mmd](./references/images/locale-qa-verification-scope.mmd).*
-
-A bare `--url` runs read-only **page checks** (including multi-locale matrices via `--locales` and `+35%` stress testing via `--pseudo-loc`). **Scenarios** exercise real inputs, submissions, storage read-back, and flows via `--scenario-config` (`--checks data,unicode,journey,a11y`) or `--ime-config` (`--checks ime`). Pass `--checks all` to combine page checks and configured scenarios in a single report.
-
----
-
-## Tutorials, guides & showcase
+## Tutorials, examples & docs
 
 | Resource | What you get |
 | --- | --- |
-| **Getting-Started Tutorial (2:30)** | [Watch / download MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN (.srt)](./references/media/locale-qa-tutorial.en.srt) / [繁中 (.srt)](./references/media/locale-qa-tutorial.zh-TW.srt) |
-| **Visual Showcase & Media Index** | [references/showcase.md](./references/showcase.md) — annotated before/evidence/after screenshots, Unicode round-trip GIF, diagrams, and asset table |
-| **Bug Casebook (22 paired cases)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — reproducible `broken` vs. `fixed` fixtures across `data`, `unicode`, `journey`, and `a11y` |
-| **Scenario & IME Guides** | [Scenario Doctors guide](./references/scenario-doctors.md) · [Minimal scenario JSON](./references/scenario-example.json) · [External app scenario JSON](./references/examples/external-app-scenarios.json) · [IME Doctor guide](./references/ime-doctor.md) |
-| **Own App, Agent & User CI Guide** | [references/ci-integration.md](./references/ci-integration.md) · [User GitHub Actions workflow example](./references/examples/user-ci-locale-qa.yml) |
-| **Coding Agent Skill & CLI Reference** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) — closed-loop agent repair protocol and full [CLI options table](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
+| **Getting-started tutorial (2:30)** | [Watch MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN](./references/media/locale-qa-tutorial.en.srt) / [繁中](./references/media/locale-qa-tutorial.zh-TW.srt) |
+| **Showcase & media index** | [references/showcase.md](./references/showcase.md): videos, GIFs, annotated screenshots, gallery cards, diagrams, and where each asset lives |
+| **Bug Casebook (22 pairs)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md): `broken` vs `fixed` fixtures for `data`, `unicode`, `journey` and `a11y` |
+| **Scenario & IME guides** | [Scenario Doctors](./references/scenario-doctors.md) · [Minimal scenario JSON](./references/scenario-example.json) · [External app scenarios](./references/examples/external-app-scenarios.json) · [IME Doctor](./references/ime-doctor.md) |
+| **Own app, agents & CI** | [references/ci-integration.md](./references/ci-integration.md) · [GitHub Actions example](./references/examples/user-ci-locale-qa.yml) |
+| **Agent skill & CLI reference** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) and its [CLI options table](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
 
----
-
-## Reports, agents & CI
+## Reports & verification scope
 
 ![Six-step workflow diagram illustrating Locale QA: configure target URL or scenario JSON, run Playwright and Chromium CLI checks, inspect exit-1 evidence, apply fixes via developer or coding agent, re-run to confirm exit 0, and review coverage plus manual OS verification](./references/images/locale-qa-workflow.svg)
 
@@ -210,7 +223,7 @@ The JSON report records rule codes, selectors or source lines, pixel budgets, an
 | `1` | Findings met the `--fail-on` severity threshold (default: `critical`) or required coverage (`--require-coverage` / IME `requiredCoverage`) was missing. |
 | `2` | CLI usage, configuration, browser/network failure, or uncaught page JavaScript error observed during navigation, readiness, probes, IME, or scenario steps (`execution_error`; `--fail-on none` never suppresses exit `2`). |
 
-Check `gate.exitCode`, `gate.reason` and `gate.coverage`, then the per-module `checks` summary, `executionErrors`, `localeCoverage`, `ime.coverage`, and `scenarios.coverage` (`criticalCount === 0` alone does not confirm full coverage). Data and Unicode scenarios that pass without asserting a read-back source (`api`, `storage`, or `adapter`) carry an `evidenceNote` saying persistence was not shown. Default `--url` runs collect uncaught page `pageerror` exceptions during navigation, readiness, and probe execution (up to 5 retained per run in `localeCoverage.runs[].pageErrors` and `executionErrors`, without treating ordinary `console.error()` logs as execution errors or claiming coverage of errors thrown after the check finishes). Pages returning HTTP 404/500 report `HTTP_ERROR_STATUS` and skip content probes; partial matrix failures keep completed runs and exit `2`.
+Check `gate.exitCode`, `gate.reason` and `gate.coverage`, then the per-module `checks` summary, `executionErrors`, `localeCoverage`, `ime.coverage`, and `scenarios.coverage` (`criticalCount === 0` alone does not confirm full coverage). Data and Unicode scenarios that pass without asserting a read-back source (`api`, `storage`, or `adapter`) carry an `evidenceNote` saying persistence was not shown. Default `--url` runs collect uncaught page `pageerror` exceptions during navigation, readiness, and probe execution (up to 5 retained per run in `localeCoverage.runs[].pageErrors` and `executionErrors`, without treating ordinary `console.error()` logs as execution errors or claiming coverage of errors thrown after the check finishes). Pages returning HTTP 404/500 report `HTTP_ERROR_STATUS` and skip content probes; partial matrix failures keep completed runs and exit `2`. If a subresource stalls and the window `load` event does not fire within 15 seconds, page probes still run on the rendered document, the run records `loadComplete: false` with a warning, and coverage is reported as partial.
 
 ### Example: Bug Casebook (`raw-roundtrip`)
 
@@ -239,9 +252,7 @@ Use test accounts and synthetic data. Screenshots are opt-in and mask form contr
 - **Testing Locale QA itself:** this repository's [CI workflow](./.github/workflows/ci.yml) runs `test:demo`, `test:ime`, and `test:scenarios` in parallel jobs, plus a skill-bundle sync check (`npm run check:skill`).
 - **Integrating into your own repository's GitHub Actions:** copy [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) and follow [references/ci-integration.md](./references/ci-integration.md) (pins a verified commit SHA of `4yuying/locale-qa`, explains private-repo read token setup, waits for app readiness, enforces required coverage without `continue-on-error`, and uploads failure artifacts).
 
----
-
-## Fit & verification boundaries
+### What a pass does and does not mean
 
 Locale QA complements your existing Playwright tests, translation framework, and broader accessibility tools by gathering multilingual checks and evidence in one report. Keep these boundaries in mind:
 
@@ -250,8 +261,6 @@ Locale QA complements your existing Playwright tests, translation framework, and
 - **Computed accessibility tree vs. screen readers:** `a11y` checks Chromium's computed accessibility tree via CDP; spoken announcements and navigation in VoiceOver, NVDA, or JAWS still require manual verification (`native: manual_required`).
 - **Read-back vs. outgoing payload:** An outgoing `request_payload` or `HTTP 200` status proves only what the client sent or received; verifying persisted data requires configuring a real read-back source (`api_readback`, storage, or adapter).
 - **Fixture scope:** Passing built-in demos or casebook pairs confirms those specific fixtures and assertions—not arbitrary production applications or unconfigured user flows.
-
----
 
 ## Contributing, issues & license
 

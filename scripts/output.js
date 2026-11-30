@@ -37,10 +37,12 @@ export function summarizeChecks({ localeCoverage, ime, scenarios, pseudoNote }) 
   if (localeCoverage) {
     const contentSkipped = localeCoverage.runs.filter(({ probes }) =>
       probes && ['geometry', 'integrity'].some((probe) => probes[probe] === 'skipped')).length;
+    const partialLoads = localeCoverage.runs.filter(({ loadComplete }) => loadComplete === false).length;
     const complete = localeCoverage.status !== 'execution_error' &&
-      localeCoverage.completedRuns === localeCoverage.plannedRuns && contentSkipped === 0;
+      localeCoverage.completedRuns === localeCoverage.plannedRuns && contentSkipped === 0 && partialLoads === 0;
     const details = [`${localeCoverage.completedRuns}/${localeCoverage.plannedRuns} page run(s) completed`];
     if (contentSkipped) details.push(`content probes skipped on ${contentSkipped} run(s)`);
+    if (partialLoads) details.push(`page load event did not finish on ${partialLoads} run(s)`);
     if (pseudoNote) details.push(pseudoNote);
     checks.locale = { status: localeCoverage.status, complete, detail: details.join('; ') };
   }

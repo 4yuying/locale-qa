@@ -7,6 +7,11 @@ import { runFontForensicsProbe } from './probes/font-forensics.js';
 import { applyPseudoLocalization, runIntegrityProbe } from './probes/integrity.js';
 
 const MAX_PAGE_ERRORS = 5;
+const NAVIGATION_TIMEOUT_MS = 30000;
+// After the document is parsed, wait this long for the window load event.
+// A single stalled subresource (an analytics pixel, a third-party image)
+// must not make an otherwise rendered page uncheckable.
+const LOAD_EVENT_TIMEOUT_MS = 15000;
 
 export async function runLocaleJob(browser, job, {
   openContext, options, pseudoLoc, waitMs, ignoredCodes, cropBudget, maxCrops, waitForEvidence, runId
@@ -24,6 +29,7 @@ export async function runLocaleJob(browser, job, {
   let context;
   let page;
   let stage = 'context';
+  const earlyWarnings = [];
 
   const onPageError = (error) => {
     pageErrorCount++;
@@ -75,7 +81,7 @@ export async function runLocaleJob(browser, job, {
     page = await context.newPage();
     page.on('pageerror', onPageError);
     try {
-      const response = await page.goto(targetUrl, { waitUntil: 'load', timeout: 30000 });
+      const response = await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: NAVIGATION_TIMEOUT_MS });
       const httpStatus = response?.status() ?? null;
       coverage.httpStatus = httpStatus;
       coverage.probes.network = httpStatus >= 400 ? 'failed' : 'passed';
@@ -90,6 +96,15 @@ export async function runLocaleJob(browser, job, {
           rect: { x: 0, y: 0, width: vp.width, height: 120 }
         }]);
       } else {
+        stage = 'load';
+        const loaded = await page.waitForLoadState('load', { timeout: LOAD_EVENT_TIMEOUT_MS }).then(() => true, (error) => {
+          if (error.name !== 'TimeoutError') throw error;
+          return false;
+        });
+        if (!loaded) {
+          coverage.loadComplete = false;
+          earlyWarnings.push(`The window load event did not fire within ${LOAD_EVENT_TIMEOUT_MS} ms (a subresource may be stalled). Probes ran on the rendered document; images or fonts still loading can change the layout.`);
+        }
         stage = 'readiness';
         if (options.readySelector) {
           await page.locator(options.readySelector).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -112,7 +127,7 @@ export async function runLocaleJob(browser, job, {
       flushPageErrors();
     }
 
-    const evidenceWarnings = [];
+    const evidenceWarnings = [...earlyWarnings];
     if (options.cropDir && issues.length) {
       await waitForEvidence();
       for (const [index, issue] of issues.entries()) {
