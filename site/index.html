@@ -1,0 +1,1808 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Locale QA: Catch Bugs That Only Appear in Another Language</title>
+    <meta
+      name="description"
+      content="Catch bugs that only appear in another language. Multilingual web testing for developers and coding agents, with reproducible evidence to investigate failures and verify fixes."
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem("locale-qa-theme");
+        } catch {}
+        if (theme !== "light" && theme !== "dark")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "dark" ? "#1e1e2e" : "#ffffff";
+      })();
+    </script>
+    <script defer src="./assets/theme.js"></script>
+    <link rel="stylesheet" href="./assets/styles.css" />
+    <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Locale QA" />
+    <meta
+      property="og:title"
+      content="Locale QA: Catch Bugs That Only Appear in Another Language"
+    />
+    <meta
+      property="og:description"
+      content="Multilingual web testing for developers and coding agents, with reproducible evidence to investigate failures and verify fixes."
+    />
+    <script defer src="./assets/main.js"></script>
+    <script type="module" src="./assets/home.js"></script>
+    <meta property="og:url" content="https://locale-qa.4yuying.tech/" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content="https://locale-qa.4yuying.tech/assets/media/locale-qa-cover.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="810" />
+    <meta property="og:image:alt" content="Locale QA cover showing a layout defect and its verified fix" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="home-page" id="top">
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="Locale QA home">
+          <span class="brand-name">Locale QA</span>
+          <span class="brand-caption"
+            >Catch bugs that only appear in another language.</span
+          >
+        </a>
+        <nav class="navigation" aria-label="Main navigation">
+          <a href="#setup" class="nav-start">Quick start</a>
+          <a href="#layout-example">Examples</a>
+          <a href="#casebook">Casebook</a>
+          <a href="#scope">Scope</a>
+          <a href="#videos">Videos</a>
+        </nav>
+        <div class="header-social">
+          <details class="language-picker">
+            <summary>
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex: none">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4" ry="9" />
+                <path d="M3 12h18" />
+              </svg> <span>English</span>
+            </summary>
+            <nav aria-label="Language">
+              <a href="./?lang=en" lang="en" dir="ltr" data-language="en" aria-current="true"
+                >English</a
+              >
+              <a href="./zh-TW/" lang="zh-TW" dir="ltr" data-language="zh-TW"
+                >繁體中文</a
+              >
+              <a href="./ja/" lang="ja" dir="ltr" data-language="ja">日本語</a>
+              <a href="./ko/" lang="ko" dir="ltr" data-language="ko">한국어</a>
+            </nav>
+          </details>
+          <button
+            class="theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="Switch color theme"
+            hidden
+          >
+            <svg
+              class="theme-moon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z" />
+            </svg>
+            <svg
+              class="theme-sun"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+              />
+            </svg>
+          </button>
+          <a
+            class="nav-github"
+            href="https://github.com/4yuying/locale-qa"
+            aria-label="Locale QA on GitHub"
+            title="Locale QA on GitHub"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="container hero home-hero" id="setup">
+        <div class="home-start-grid">
+          <div>
+            <p class="eyebrow">
+              Local CLI · Playwright · Chromium · CDP
+            </p>
+            <h1>Catch bugs that only<br />appear in another language.</h1>
+            <p class="lede">
+              Multilingual web testing for developers and coding agents, with
+              reproducible evidence to investigate failures and verify fixes.
+            </p>
+            <div class="actions">
+              <a class="button" href="#layout-example"
+                >Try the interactive demo</a
+              >
+              <a class="button secondary" href="#install">Install Locale QA</a>
+            </div>
+          </div>
+
+          <div class="home-setup" id="install">
+            <div class="home-setup-agent">
+              <h2>Install &amp; run your first check</h2>
+              <p>Copy this into your coding agent:</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >Your coding agent
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="home-install-prompt"
+                    aria-label="Copy Locale QA setup prompt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="home-install-prompt"
+                    >Clone
+                    <span translate="no"
+                      >https://github.com/4yuying/locale-qa.git</span
+                    >
+                    into <span translate="no">locale-qa</span>, read
+                    <span translate="no">locale-qa/SKILL.md</span>, run
+                    <span translate="no"
+                      >npm ci &amp;&amp; npx playwright install chromium</span
+                    >, start <span translate="no">npm run serve:demo</span>, run
+                    Locale QA on <span translate="no">broken.html</span> with
+                    <span translate="no">--crop-dir qa-shots</span> (expect
+                    exit 1), then verify
+                    <span translate="no">fixed.html</span> exits 0.</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+
+            <details class="home-setup-command" open>
+              <summary>Terminal 1 — Clone, install &amp; start the demo:</summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal 1 · Keep this server running</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="setup-command"
+                    aria-label="Copy Terminal 1 install commands"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre><code id="setup-command">git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
+npm ci
+npx playwright install chromium
+npm run serve:demo</code></pre>
+              </div>
+              <p class="caption">
+                Requires Node.js 22+ and <code>git</code>. Keep Terminal 1 open
+                (on Linux/CI, use
+                <code>npx playwright install --with-deps chromium</code> and
+                <code>fonts-noto-cjk</code>). Package/CLI/skill ID remain
+                <code>locale-layout-qa</code>.
+              </p>
+            </details>
+
+            <details class="home-install-options" open>
+              <summary>
+                Terminal 2 — Run broken demo, fixed demo &amp; your own app:
+              </summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Terminal 2 · Open a second terminal in locale-qa/</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="first-audit-command"
+                    aria-label="Copy Terminal 2 first check commands"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre><code id="first-audit-command"># 1. Broken demo (expected: fails with exit 1, proving detection works)
+npm run qa -- --url http://127.0.0.1:4173/broken.html \
+  --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
+
+# 2. Fixed demo (expected: passes with exit 0)
+npm run qa -- --url http://127.0.0.1:4173/fixed.html \
+  --viewports 1280x800 --out qa-report-fixed.json</code></pre>
+              </div>
+              <ol class="setup-steps-note">
+                <li>
+                  <strong>Broken demo exits <code>1</code>:</strong> confirms
+                  your setup caught the demo defects and saved
+                  <code>qa-report.json</code> + <code>qa-shots/</code>.
+                </li>
+                <li>
+                  <strong>Fixed demo exits <code>0</code>:</strong> verifies the
+                  same check passes after fixes.
+                </li>
+                <li>
+                  <strong>Next, test your own app:</strong> from your app
+                  folder, run
+                  <code
+                    >node /path/to/locale-qa/scripts/run-qa.js --url
+                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                  >.
+                </li>
+              </ol>
+              <nav class="home-install-resources" aria-label="Quick links">
+                <span>Jump to:</span>
+                <a href="#layout-example">Interactive layout lab</a>
+                <a href="#unicode-example">Unicode read-back</a>
+                <a href="#casebook">22-pair Casebook</a>
+                <a href="#scope">Verification scope</a>
+              </nav>
+            </details>
+
+            <p class="home-expert-shortcut">
+              Prefer a 42-second visual overview or a 2:30 walkthrough?
+              <a href="#videos">Watch the product videos ↓</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="home-reading-links">
+          <div>
+            <a class="text-link" href="#layout-example">Direct URL checks →</a>
+            <p>
+              Check translated layouts, CJK fonts, RTL direction, and text
+              integrity with zero config—or try the live demo right below.
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#casebook">IME &amp; scenario checks →</a>
+            <p>
+              Configure synthetic IME, persisted decimals, Unicode read-back,
+              language-switch journeys, and computed accessibility.
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#scope">Agent &amp; CI gates →</a>
+            <p>
+              Pure JSON reports, explicit coverage, uncaught pageerror traps,
+              and deterministic exit 0 / 1 / 2 gates.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- STICKY / RAIL ON-THIS-PAGE NAV -->
+      <details class="home-page-nav" data-home-nav>
+        <summary class="container">
+          <span>On this page</span>
+          <span
+            class="home-nav-current"
+            data-home-nav-current
+            aria-hidden="true"
+            >Set up Locale QA</span
+          >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" />
+          </svg>
+        </summary>
+        <nav class="home-nav-links" aria-label="On this page">
+          <div class="container">
+            <p class="home-nav-title">On this page</p>
+            <ul>
+              <li><a href="#setup" aria-current="location">Set up Locale QA</a></li>
+              <li><a href="#how-it-works">How it works</a></li>
+              <li><a href="#layout-example">Layout &amp; overflow</a></li>
+              <li><a href="#unicode-example">Unicode read-back</a></li>
+              <li><a href="#casebook">Bug Casebook</a></li>
+              <li><a href="#scope">Scope &amp; boundaries</a></li>
+              <li><a href="#first-check">Videos &amp; demo</a></li>
+              <li><a href="#checks">Choose your check</a></li>
+              <li><a href="#faq">FAQ</a></li>
+            </ul>
+          </div>
+        </nav>
+      </details>
+
+      <!-- SECTION 1: HOW IT WORKS -->
+      <section class="section" id="how-it-works">
+        <div class="container">
+          <div class="section-heading">
+            <h2>How it works</h2>
+          </div>
+          <p class="lede">
+            Translations rarely fail in one place. Locale QA gathers layout
+            geometry, CDP font metrics, synthetic IME traces, API read-backs,
+            and accessibility snapshots into one machine-readable report so you
+            or your coding agent can fix the root cause and prove the result.
+          </p>
+          <ol class="home-workflow">
+            <li>
+              <h3>Run a URL or scenario</h3>
+              <p>
+                Pass a bare <code>--url</code> for read-only page checks, or
+                attach <code>--scenario-config</code> and
+                <code>--ime-config</code> for interactive flows.
+              </p>
+            </li>
+            <li>
+              <h3>Inspect reproducible evidence</h3>
+              <p>
+                Read exact rule codes, selectors, pixel budgets, element crops,
+                and <code>api_readback</code> diffs instead of eyeballing pages.
+              </p>
+            </li>
+            <li>
+              <h3>Fix, then re-verify</h3>
+              <p>
+                Locale QA never edits your files automatically. You or your
+                agent patches the code, then re-runs the same check to confirm
+                exit 0.
+              </p>
+            </li>
+          </ol>
+
+          <details class="home-evidence-details" open>
+            <summary>See the full broken.html investigation</summary>
+            <p class="comparison-question">
+              Why did <code>broken.html</code> fail with
+              <strong>7 critical findings</strong> and
+              <strong>exit code 1</strong> at 1280×800?
+            </p>
+            <figure class="home-role-comparison">
+              <div
+                class="manual-investigation step-comparison"
+                data-step-comparison
+              >
+                <h3 class="comparison-label">
+                  Follow the evidence step by step
+                </h3>
+                <div
+                  class="step-selector"
+                  role="group"
+                  aria-label="Inspect Locale QA report stages"
+                >
+                  <button
+                    type="button"
+                    data-select-step="1"
+                    aria-pressed="true"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>01</span> Pixel budget
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="2"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>02</span> Fonts &amp; RTL
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="3"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>03</span> Gate &amp; re-verify
+                  </button>
+                </div>
+                <div class="expert-analysis-grid">
+                  <div class="code-block expert-assembly">
+                    <div class="code-header">
+                      <span>qa-report.json · selected findings</span>
+                    </div>
+                    <pre><code id="report-excerpt"><span class="code-step is-active" data-step="1">{
+  "id": "LLQA-001",
+  "code": "TEXT_TRUNCATED",
+  "severity": "critical",
+  "selector": "button.btn-de",
+  "pixelBudget": {
+    "containerWidthPx": 140,
+    "contentWidthPx": 248,
+    "excessPx": 108
+  }
+}</span>
+<span class="code-step" data-step="2">{
+  "code": "CJK_SERIF_FALLBACK",
+  "selector": "p.cjk-block",
+  "observedFont": "PMingLiU"
+},
+{
+  "code": "MISSING_RTL_DIRECTION",
+  "selector": "div.ar-block",
+  "expected": "dir=rtl"
+}</span>
+<span class="code-step" data-step="3">{
+  "gate": {
+    "exitCode": 1,
+    "reason": "severity_threshold_exceeded"
+  },
+  "summary": {
+    "criticalCount": 7,
+    "warningCount": 0,
+    "cropsSaved": 6
+  }
+}</span></code></pre>
+                  </div>
+                  <aside
+                    class="expert-reasoning"
+                    aria-label="Finding breakdown"
+                  >
+                    <div
+                      id="report-reasoning"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      <div class="expert-thought" data-step-note="1">
+                        <p class="thought-label">01 · Why did the button clip?</p>
+                        <p>
+                          <code>button.btn-de</code> fixes
+                          <strong>width: 140px</strong> with
+                          <code>white-space: nowrap</code>. The German label
+                          needs <strong>248px</strong>—clipping 108px into an
+                          ellipsis.
+                        </p>
+                        <p class="expert-task">
+                          Element crop saved with a 24px context pad under
+                          <code>qa-shots/</code>.
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>containerWidthPx</dt>
+                            <dd>140px</dd>
+                          </div>
+                          <div>
+                            <dt>excessPx</dt>
+                            <dd>+108px</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="2" hidden>
+                        <p class="thought-label">
+                          02 · What else broke on the same page?
+                        </p>
+                        <p>
+                          CDP font inspection catches legacy
+                          <strong>PMingLiU</strong> serif fallback on
+                          Traditional Chinese copy, while DOM probes flag
+                          colliding badges, unresolved placeholders, a leaked
+                          key, and Arabic text missing <code>dir="rtl"</code>.
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>missing lang</dt>
+                            <dd>&lt;html&gt;</dd>
+                          </div>
+                          <div>
+                            <dt>Arabic dir</dt>
+                            <dd>missing rtl</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="3" hidden>
+                        <p class="thought-label">
+                          03 · How do you confirm the fix?
+                        </p>
+                        <p>
+                          Re-run the exact command against
+                          <code>fixed.html</code>. Check both
+                          <strong>gate.exitCode === 0</strong> and
+                          <strong>coverage</strong> to confirm every probe
+                          actually ran.
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>broken.html</dt>
+                            <dd>7 critical · exit 1</dd>
+                          </div>
+                          <div>
+                            <dt>fixed.html</dt>
+                            <dd>0 critical · exit 0</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </div>
+                    <img
+                      class="expert-illustration"
+                      src="./assets/figures/qa-inspector.svg"
+                      alt="Diagram of a 140px button container overflowing by 108px"
+                      loading="lazy"
+                      width="180"
+                      height="124"
+                    />
+                    <p class="expert-caption">
+                      Measured directly from Playwright &amp; CDP
+                    </p>
+                  </aside>
+                </div>
+                <p class="manual-work-summary">
+                  <strong>Every finding links to a selector, pixel budget, or
+                    evidence source</strong>—not a vague screenshot alone.
+                </p>
+              </div>
+
+              <div class="agent-investigation">
+                <p class="comparison-label">Ask your coding agent to fix it</p>
+                <div class="agent-terminal">
+                  <div class="terminal-header">
+                    <span class="terminal-title">
+                      <span class="terminal-dots" aria-hidden="true"
+                        ><i></i><i></i><i></i></span
+                      >Example prompt · Layout repair loop
+                    </span>
+                    <button
+                      class="copy-button"
+                      type="button"
+                      data-copy="home-analysis-prompt"
+                      aria-label="Copy layout repair prompt"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p class="terminal-prompt">
+                    <span class="prompt-symbol" aria-hidden="true">›</span
+                    ><span id="home-analysis-prompt"
+                      >Run Locale QA on
+                      <span translate="no"
+                        >http://127.0.0.1:4173/broken.html</span
+                      >
+                      at 1280x800 with <span translate="no">--json</span>. Fix
+                      every critical layout, font, placeholder, and RTL issue in
+                      the source, then re-run under the same viewport to verify
+                      exit 0.</span
+                    ><span class="terminal-cursor" aria-hidden="true"></span>
+                  </p>
+                  <div class="agent-reply">
+                    <p class="reply-label">
+                      Example result · verified re-run
+                    </p>
+                    <p>
+                      Replaced fixed <code>width: 140px</code> with
+                      <code>min-width</code> and wrapping, restored modern CJK
+                      sans stack, added <code>dir="rtl"</code>, and resolved
+                      missing keys.
+                    </p>
+                    <div class="agent-percent-rule">
+                      <code>broken.html → 7 critical (exit 1)</code
+                      ><span aria-hidden="true">↓</span
+                      ><strong>fixed.html → 0 critical (exit 0)</strong>
+                    </div>
+                  </div>
+                </div>
+                <dl class="agent-evidence-roles">
+                  <div>
+                    <dt>Locale QA supplies</dt>
+                    <dd>
+                      Deterministic JSON findings, pixel budgets, CDP font
+                      observations, element crops, and exit gates.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Developer or agent handles</dt>
+                    <dd>
+                      Source code edits, translation updates, and re-running the
+                      exact check to prove the regression is gone.
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <figcaption>
+                Evidence excerpts from Locale QA's built-in
+                <code>demo/broken.html</code> and <code>demo/fixed.html</code>
+                at 1280×800.
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 2: EXAMPLE 01 - INTERACTIVE LAYOUT OVERFLOW LAB -->
+      <section class="section" id="layout-example">
+        <div class="container">
+          <p class="home-examples-intro">
+            Try two real failure modes right in the browser: layout clipping
+            after translation, then silent Unicode loss behind an HTTP 200.
+          </p>
+          <div class="section-heading">
+            <p class="eyebrow">Example 01 · Layout &amp; translation integrity</p>
+            <h2>Why did the German button clip?</h2>
+          </div>
+          <p class="lede">
+            A button that looks fine in English often overflows by 30%–75% in
+            German or pseudo-localized strings. Test the live DOM measurement
+            below, then inspect the real element crop from
+            <code>broken.html</code>.
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. Run a direct URL check</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >Terminal · Direct page audit
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="layout-cli-cmd"
+                    aria-label="Copy layout audit command"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="layout-cli-cmd"
+                    >npm run qa -- --url http://127.0.0.1:4173/broken.html
+                    --viewports 1280x800 --crop-dir qa-shots --out
+                    qa-report.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. Read the exact pixel budget</h3>
+              <p>
+                In <code>demo/broken.html</code>,
+                <code>button.btn-de</code> locks <code>width: 140px</code> with
+                <code>overflow: hidden; text-overflow: ellipsis</code>. English
+                fits; German expands to <code>248px</code> and truncates by
+                <code>108px</code>. Adding <code>--pseudo-loc</code> catches the
+                same class of bug before translations even arrive.
+              </p>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. Try the live overflow inspector</h3>
+              <p>
+                English fits inside 140px. Click <strong>German (DE)</strong> or
+                <strong>Pseudo (+35%)</strong> to trigger real browser
+                <code>scrollWidth &gt; clientWidth</code> clipping, then switch
+                to <strong>Fixed CSS</strong> to verify the repair.
+              </p>
+
+              <figure class="interactive-lab" data-overflow-lab>
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="Select test locale"
+                >
+                  <button
+                    type="button"
+                    data-lab-locale="en"
+                    aria-pressed="true"
+                  >
+                    English (EN)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="de"
+                    aria-pressed="false"
+                  >
+                    German (DE)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="ja"
+                    aria-pressed="false"
+                  >
+                    Japanese (JA)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="ar"
+                    aria-pressed="false"
+                  >
+                    Arabic (AR · RTL)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="pseudo"
+                    aria-pressed="false"
+                  >
+                    Pseudo (+35%)
+                  </button>
+                </div>
+
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="Select CSS layout rule"
+                >
+                  <button
+                    type="button"
+                    data-lab-mode="broken"
+                    aria-pressed="true"
+                  >
+                    Broken CSS (fixed width)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-mode="fixed"
+                    aria-pressed="false"
+                  >
+                    Fixed CSS (min-width + wrap)
+                  </button>
+                </div>
+
+                <label class="lab-slider-row">
+                  <span>Button container width</span>
+                  <output data-lab-width-out>140px</output>
+                  <input
+                    type="range"
+                    min="120"
+                    max="320"
+                    step="4"
+                    value="140"
+                    data-lab-width
+                  />
+                </label>
+
+                <div class="overflow-stage">
+                  <div class="overflow-stage-label">
+                    <span data-lab-stage-meta
+                      >button.btn-de · width: 140px;</span
+                    >
+                  </div>
+                  <div
+                    class="overflow-preview-btn mode-broken"
+                    data-overflow-preview
+                  >
+                    Manage privacy
+                  </div>
+                </div>
+
+                <div class="lab-readout state-pass" data-lab-readout role="status">
+                  Measuring live DOM geometry…
+                </div>
+
+                <figcaption>
+                  Live browser measurement using actual
+                  <code>clientWidth</code> and <code>scrollWidth</code>—the same
+                  geometry Locale QA inspects via Playwright.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>
+              See the real CSS diff, element crops, and looping walkthrough
+            </summary>
+
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>demo/broken.html · exit 1</span>
+                </div>
+                <pre><code>.btn-de {
+  <span class="code-key">width: 140px;</span>
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>demo/fixed.html · exit 0</span>
+                </div>
+                <pre><code>.btn-de {
+  <span class="code-key">min-width: 140px;</span>
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}</code></pre>
+              </div>
+            </div>
+
+            <figure class="workflow-figure">
+              <p class="figure-title">How the repair loop verifies the fix</p>
+              <ol class="flow-steps">
+                <li>
+                  <span class="flow-label">01 · Capture</span>
+                  <span class="flow-node">Run Locale QA with --crop-dir</span>
+                  <span class="flow-note"
+                    >Writes 6 element crops with 24px padding and
+                    <code>qa-report.json</code> (exit 1).</span
+                  >
+                </li>
+                <li>
+                  <span class="flow-label">02 · Repair</span>
+                  <span class="flow-node">Edit CSS &amp; markup</span>
+                  <span class="flow-note"
+                    >Developer or coding agent replaces fixed width, restores
+                    CJK sans stack, and adds <code>dir="rtl"</code>.</span
+                  >
+                </li>
+                <li>
+                  <span class="flow-label">03 · Verify</span>
+                  <span class="flow-node">Re-run at 1280×800</span>
+                  <span class="flow-note"
+                    >Confirms <code>0 critical, 0 warning(s)</code> and
+                    <code>gate.exitCode === 0</code>.</span
+                  >
+                </li>
+              </ol>
+            </figure>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="Looping demonstration of Locale QA catching German button truncation on broken.html with exit 1 and confirming exit 0 on fixed.html"
+              >
+                <source
+                  src="./assets/media/locale-qa-layout-evidence.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                Recorded from Locale QA running against
+                <code>broken.html</code> (7 critical, exit 1) and
+                <code>fixed.html</code> (0 critical, exit 0).
+              </figcaption>
+            </figure>
+
+            <div class="media-grid-3">
+              <figure class="media-frame">
+                <img
+                  src="./assets/media/01-layout-defect-annotated.png"
+                  alt="Annotated view of demo/broken.html showing German button clipping, sibling badge collision, leaked key, CJK serif fallback, and missing RTL"
+                  loading="lazy"
+                />
+                <figcaption>01 · Annotated defects on broken.html</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="./assets/media/02-evidence-report-crop-annotated.png"
+                  alt="Annotated Locale QA exit-1 report with magnified 24px element crop of button.btn-de and pixelBudget JSON showing 140px versus 248px"
+                  loading="lazy"
+                />
+                <figcaption>02 · Exit-1 report &amp; 24px crop</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="./assets/media/03-after-fix-verified-annotated.png"
+                  alt="Annotated verification of demo/fixed.html passing with 0 critical issues and exit code 0"
+                  loading="lazy"
+                />
+                <figcaption>03 · Re-run verified pass (exit 0)</figcaption>
+              </figure>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 3: EXAMPLE 02 - UNICODE ROUND-TRIP SIMULATOR -->
+      <section class="section" id="unicode-example">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">Example 02 · Bug Casebook (raw-roundtrip)</p>
+            <h2>Why did HTTP 200 still lose characters?</h2>
+          </div>
+          <p class="lede">
+            An outgoing <code>POST</code> returning HTTP 200 only proves the
+            server answered—not that supplementary Han characters or ZWJ emoji
+            survived storage. Locale QA reloads and checks
+            <code>api_readback</code> directly.
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. Run the paired Casebook fixture</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >Terminal · Casebook broken vs. fixed
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="casebook-cli-cmd"
+                    aria-label="Copy Casebook command"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="casebook-cli-cmd"
+                    >npm run qa -- --casebook broken --case raw-roundtrip --out
+                    qa-report-broken.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. Compare request payload vs. read-back</h3>
+              <p>
+                The same scenario assertions run against both the broken and
+                fixed local API variants:
+              </p>
+              <dl class="percent-rules">
+                <div>
+                  <dt>Outgoing request (request_payload)</dt>
+                  <dd>
+                    <span>Client sends valid UTF-8 and receives HTTP 200.</span>
+                    <code>POST /api/records → "𠮷野家 · 👩🏽‍💻 · Café" (200)</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Persisted read-back (api_readback)</dt>
+                  <dd>
+                    <span>Broken variant drops 4-byte code points on reload.</span>
+                    <code>GET /api/records → "??野家 · 👩?? · Café" (exit 1)</code>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. Step through the round-trip</h3>
+              <p>
+                Choose a fixture and API variant, click
+                <strong>1. Send POST</strong>, then click
+                <strong>2. Read back</strong> to see why HTTP 200 is not enough.
+              </p>
+
+              <figure class="interactive-lab" data-roundtrip-lab>
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="Choose API variant"
+                >
+                  <button
+                    type="button"
+                    data-rt-variant="broken"
+                    aria-pressed="true"
+                  >
+                    Broken API
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-variant="fixed"
+                    aria-pressed="false"
+                  >
+                    Fixed API
+                  </button>
+                </div>
+
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="Choose Unicode case"
+                >
+                  <button
+                    type="button"
+                    data-rt-case="raw-roundtrip"
+                    aria-pressed="true"
+                  >
+                    raw-roundtrip
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-case="grapheme-limit"
+                    aria-pressed="false"
+                  >
+                    grapheme-limit
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-case="nfc-storage"
+                    aria-pressed="false"
+                  >
+                    nfc-storage
+                  </button>
+                </div>
+
+                <div class="roundtrip-screen">
+                  <span class="rt-stage-tag" data-rt-stage-tag
+                    >Step 0 · Input payload ready</span
+                  >
+                  <div class="roundtrip-value" data-rt-value>
+                    𠮷野家 · 👩🏽‍💻 · Café
+                  </div>
+                  <div class="roundtrip-diff" data-rt-diff>
+                    Press 1. Send POST to submit the payload.
+                  </div>
+                </div>
+
+                <div class="lab-controls-row">
+                  <button type="button" data-rt-action="send">
+                    1. Send POST
+                  </button>
+                  <button type="button" data-rt-action="readback" disabled>
+                    2. Read back
+                  </button>
+                  <button
+                    type="button"
+                    class="lab-reset"
+                    data-rt-action="reset"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <div class="lab-readout" data-rt-status role="status">
+                  Waiting for submission.
+                </div>
+
+                <figcaption>
+                  Interactive model of Locale QA's
+                  <code>raw-roundtrip</code>, <code>grapheme-limit</code>, and
+                  <code>nfc-storage</code> Casebook assertions.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>
+              See the real JSON evidence and recorded round-trip walkthrough
+            </summary>
+
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>qa-report-broken.json · UNICODE_TEXT_ROUNDTRIP</span>
+                </div>
+                <pre><code>{
+  "code": "UNICODE_TEXT_ROUNDTRIP",
+  "scenarioId": "raw-roundtrip-broken",
+  "step": 8,
+  "evidence": {
+    <span class="code-key">"source": "api_readback",</span>
+    <span class="code-key">"httpStatus": 200</span>
+  }
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>Verify the fixed variant</span>
+                </div>
+                <pre><code>npm run qa -- --casebook fixed \
+  --case raw-roundtrip \
+  --out qa-report-fixed.json
+
+# gate.exitCode: 0
+# scenarios.coverage.unicode: passed</code></pre>
+              </div>
+            </div>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="Looping walkthrough of the raw-roundtrip Unicode Casebook showing broken variant failing api_readback on exit 1 and fixed variant passing on exit 0"
+              >
+                <source
+                  src="./assets/media/locale-qa-unicode-roundtrip.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                Recorded from <code>--casebook broken --case raw-roundtrip</code>
+                (exit 1) vs. <code>--casebook fixed</code> (exit 0).
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 4: BUG CASEBOOK (22 PAIRED FIXTURES) -->
+      <section class="section" id="casebook">
+        <div class="container">
+          <div class="home-showcase-heading">
+            <div>
+              <h2>22-pair Bug Casebook.</h2>
+              <p class="lede">
+                Every scenario module ships with independently authored
+                <code>broken</code> and <code>fixed</code> fixtures—started and
+                stopped automatically on a local loopback server with identical
+                assertions.
+              </p>
+            </div>
+            <a
+              class="text-link"
+              href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+              >Full casebook docs →</a
+            >
+          </div>
+
+          <div class="home-case-grid">
+            <article class="home-case-card">
+              <p class="eyebrow">Data · 8 paired cases</p>
+              <h3>Localized money, decimals &amp; DST transitions</h3>
+              <p>
+                Verify French and German decimal separators, fifth-decimal
+                precision across focus/blur, unit conversions, leap day
+                <code>2024-02-29</code>, Kathmandu 45-minute offsets, and New
+                York DST gaps and folds.
+              </p>
+              <p class="case-ids">
+                localized-money · focus-blur-precision · dst-gap · dst-fold
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">Unicode · 8 paired cases</p>
+              <h3>API read-back, graphemes &amp; global forms</h3>
+              <p>
+                Catch 4-byte Han and ZWJ emoji loss behind HTTP 200, surrogate
+                splitting on truncation, NFC canonical search and dedup,
+                single-part names (mononyms), international phones, and country
+                address rules.
+              </p>
+              <p class="case-ids">
+                raw-roundtrip · grapheme-limit · nfc-storage · one-part-name
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">Journeys &amp; A11y · 6 paired cases</p>
+              <h3>Language switches, iframes &amp; computed names</h3>
+              <p>
+                Verify drafts and carts survive language switches, country
+                changes reveal required fields, embedded booking iframes follow
+                Arabic RTL, and CDP accessible names update without object
+                interpolation.
+              </p>
+              <p class="case-ids">
+                journey-cart-language · journey-embedded-language ·
+                a11y-dialog-focus-language
+              </p>
+            </article>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>Browse all 22 paired Casebook fixtures</summary>
+            <div
+              class="lab-controls-row"
+              data-casebook-filter
+              role="group"
+              aria-label="Filter Casebook by module"
+            >
+              <button
+                type="button"
+                data-filter-module="all"
+                aria-pressed="true"
+              >
+                All (22)
+              </button>
+              <button
+                type="button"
+                data-filter-module="data"
+                aria-pressed="false"
+              >
+                data (8)
+              </button>
+              <button
+                type="button"
+                data-filter-module="unicode"
+                aria-pressed="false"
+              >
+                unicode (8)
+              </button>
+              <button
+                type="button"
+                data-filter-module="journey"
+                aria-pressed="false"
+              >
+                journey (3)
+              </button>
+              <button
+                type="button"
+                data-filter-module="a11y"
+                aria-pressed="false"
+              >
+                a11y (3)
+              </button>
+            </div>
+            <p class="caption" data-casebook-count role="status">
+              Showing 22 of 22 paired cases
+            </p>
+            <div class="evidence-table-wrap">
+              <table class="evidence-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Module</th>
+                    <th scope="col">Case ID</th>
+                    <th scope="col">Assertion / User Impact</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>localized-money</code></td>
+                    <td>French and German edits, negative values, grouping separators, stored precision and EUR</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>focus-blur-precision</code></td>
+                    <td>Merely reviewing a rounded display preserves the stored fifth decimal place</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>percentage-scale</code></td>
+                    <td>Displayed percent value preserves the intended stored ratio</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>quantity-units</code></td>
+                    <td>Changing centimetres to metres preserves the physical quantity</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>calendar-leap-day</code></td>
+                    <td>2024-02-29 survives storage across differing browser and app time zones</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>instant-offset</code></td>
+                    <td>Instant near a day boundary survives rendering in Kathmandu (+05:45)</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>dst-gap</code></td>
+                    <td>Nonexistent New York wall time is rejected and the prior record survives</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>dst-fold</code></td>
+                    <td>Selected occurrence of a repeated New York wall time is stored accurately</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>raw-roundtrip</code></td>
+                    <td>Mixed scripts, combining marks, supplementary Han (𠮷), and ZWJ emoji (👩🏽‍💻) survive API read-back</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>grapheme-limit</code></td>
+                    <td>Truncation keeps connected emoji intact and catches broken surrogate boundaries</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>nfc-storage</code></td>
+                    <td>Decomposed input is persisted in the product's declared NFC form</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>canonical-search</code></td>
+                    <td>Canonically equivalent search strings return the same record ID</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>canonical-duplicate</code></td>
+                    <td>Canonically equivalent tag spellings leave one persisted tag</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>one-part-name</code></td>
+                    <td>Front end and API agree on mononym support and read back the saved name</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>international-phone</code></td>
+                    <td>UK national and international inputs normalize to the declared canonical value</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>address-country</code></td>
+                    <td>Switching address country updates field visibility and validation rules</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-cart-language</code></td>
+                    <td>Locale preference, draft, SKU, quantity, and order survive a language switch</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-country-required-region</code></td>
+                    <td>Newly required regional field becomes visible, editable, and submittable</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-embedded-language</code></td>
+                    <td>Local booking iframe follows Arabic language and RTL switch and handles slot selection</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-collection-translation-object</code></td>
+                    <td>Computed accessible name includes the visible German label instead of object interpolation</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-validation-translation</code></td>
+                    <td>Invalid control updates its computed name, error description, and error reference in French</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-dialog-focus-language</code></td>
+                    <td>Open dialog updates to Japanese while preserving focus target and visible text</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 5: HIGHLIGHTED SOFT BAND — VERIFICATION SCOPE & BOUNDARIES -->
+      <section class="section home-environments" id="scope">
+        <div class="container home-environment-grid">
+          <div>
+            <div class="section-heading">
+              <h2>Automate what Chromium proves. Name what stays manual.</h2>
+              <p class="lede">
+                Every report records exact coverage and evidence sources so
+                teams never mistake a green exit code for unverified coverage.
+              </p>
+            </div>
+            <ul class="boundary-list">
+              <li>
+                <strong>Chromium-only automation:</strong> Automated probes and
+                scenarios run in Playwright Chromium. Verify Safari (WebKit),
+                Firefox (Gecko), and mobile browsers separately.
+              </li>
+              <li>
+                <strong>Synthetic IME vs. native OS IME:</strong> Synthetic IME
+                scenarios dispatch scripted DOM composition events to verify web
+                handlers. Native OS candidate windows stay manual
+                (<code>native: unsupported</code>).
+              </li>
+              <li>
+                <strong>Computed a11y tree vs. screen readers:</strong>
+                <code>a11y</code> checks Chromium's computed accessibility tree
+                via CDP; spoken output in VoiceOver, NVDA, or JAWS still
+                requires manual verification
+                (<code>native: manual_required</code>).
+              </li>
+              <li>
+                <strong>Coverage before celebration:</strong> Exit
+                <code>0</code> means configured gates passed—inspect
+                <code>localeCoverage</code>, <code>ime.coverage</code>, and
+                <code>scenarios.coverage</code>, or enforce required checks with
+                <code>--require-coverage</code>.
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p>Enforce full Casebook coverage in CI or your coding agent:</p>
+            <div class="agent-terminal">
+              <div class="terminal-header">
+                <span class="terminal-title">
+                  <span class="terminal-dots" aria-hidden="true"
+                    ><i></i><i></i><i></i></span
+                  >CI &amp; Agent gate · Required coverage
+                </span>
+                <button
+                  class="copy-button"
+                  type="button"
+                  data-copy="scope-ci-command"
+                  aria-label="Copy required coverage command"
+                >
+                  Copy
+                </button>
+              </div>
+              <p class="terminal-prompt">
+                <span class="prompt-symbol" aria-hidden="true">$</span
+                ><span id="scope-ci-command"
+                  >npm run qa -- --casebook fixed --require-coverage
+                  data,unicode,journey,a11y --json</span
+                >
+              </p>
+            </div>
+            <p class="caption">
+              Exit <code>0</code>: gates passed (inspect coverage) · Exit
+              <code>1</code>: severity threshold or missing required coverage ·
+              Exit <code>2</code>: CLI usage, config, network, or uncaught page
+              error.
+            </p>
+            <figure class="media-frame">
+              <img
+                src="./assets/media/locale-qa-verification-scope.svg"
+                alt="Three-column verification scope diagram separating direct read-only URL checks, configured scenario checks, and manual OS or screen-reader verification"
+                loading="lazy"
+              />
+              <figcaption>
+                Direct URL probes vs. configured scenarios vs. manual OS
+                verification.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: FIRST CHECK & PRODUCT VIDEOS -->
+      <section class="section" id="first-check">
+        <div class="container">
+          <div class="start-row">
+            <div>
+              <p class="eyebrow">Your first check</p>
+              <h2>Try Locale QA on the built-in demo.</h2>
+              <p>
+                First-time setup downloads Playwright Chromium once; once
+                dependencies are ready, running <code>broken.html</code>
+                (expected: exit 1) and <code>fixed.html</code> (expected: exit
+                0) locally takes only a few seconds. Or watch the recorded
+                walkthroughs below.
+              </p>
+            </div>
+            <a class="button" href="#install">Install Locale QA ↑</a>
+          </div>
+
+          <div class="media-grid-2" id="videos">
+            <article class="media-card">
+              <video
+                controls
+                preload="metadata"
+                poster="./assets/media/locale-qa-cover.png"
+              >
+                <source
+                  src="./assets/media/locale-qa-intro.mp4"
+                  type="video/mp4"
+                />
+                <track
+                  kind="subtitles"
+                  src="./assets/media/locale-qa-intro.en.vtt"
+                  srclang="en"
+                  label="English"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="./assets/media/locale-qa-intro.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>Product intro (0:42)</h3>
+                <p>
+                  What Locale QA catches across layouts, IME, Unicode read-back,
+                  and re-verification. Includes English and 繁體中文 captions.
+                </p>
+              </div>
+            </article>
+
+            <article class="media-card">
+              <video controls preload="metadata">
+                <source
+                  src="./assets/media/locale-qa-tutorial.mp4"
+                  type="video/mp4"
+                />
+                <track
+                  kind="subtitles"
+                  src="./assets/media/locale-qa-tutorial.en.vtt"
+                  srclang="en"
+                  label="English"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="./assets/media/locale-qa-tutorial.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>Getting-started tutorial (2:30)</h3>
+                <p>
+                  End-to-end terminal walkthrough: installing Playwright
+                  Chromium, auditing <code>broken.html</code>, reading crops,
+                  running <code>raw-roundtrip</code>, and confirming exit 0.
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <figure class="media-frame">
+            <img
+              src="./assets/media/locale-qa-workflow.svg"
+              alt="Six-step Locale QA workflow from configuring URL or scenarios to inspecting exit-1 evidence, fixing code, re-running for exit 0, and manual OS follow-up"
+              loading="lazy"
+            />
+            <figcaption>
+              Closed-loop verification workflow shared by human developers,
+              coding agents, and CI pipelines.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- SECTION 7: CHOOSE YOUR CHECK -->
+      <section class="section" id="checks">
+        <div class="container">
+          <div class="section-heading">
+            <h2>Choose your check.</h2>
+            <p>
+              Start with read-only URL probes, then add IME and scenario configs
+              when you need stateful coverage. Combine everything in one report
+              with <code>--checks all</code>.
+            </p>
+          </div>
+
+          <div class="workflows">
+            <div>
+              <h3>Layout, fonts &amp; keys</h3>
+              <p>
+                Direct <code>--url</code> checks for horizontal/vertical
+                overflow, ellipsis clipping, sibling AABB collisions,
+                <code>&lt;html lang&gt;</code>, CJK serif fallback, leaked i18n
+                keys, unresolved placeholders, U+FFFD corruption, and RTL
+                direction. Add <code>--locales</code> and
+                <code>--pseudo-loc</code>.
+              </p>
+              <code>npm run qa -- --url … --pseudo-loc</code>
+            </div>
+
+            <div>
+              <h3>IME &amp; composition</h3>
+              <p>
+                Static AST scanning across JS/TS/JSX/TSX plus synthetic IME
+                composition scenarios catching premature Enter submit, Escape
+                modal dismissal, draft rewrites, and focus loss during CJK
+                candidate selection.
+              </p>
+              <code>npm run qa -- --checks ime --ime-config …</code>
+            </div>
+
+            <div>
+              <h3>Data, Unicode, journeys &amp; a11y</h3>
+              <p>
+                Stateful scenario checks for localized decimals, DST
+                transitions, <code>api_readback</code> round-trips, grapheme
+                limits, language-switch draft persistence, country-dependent
+                fields, and CDP computed accessibility trees.
+              </p>
+              <code>npm run qa -- --checks all --scenario-config …</code>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>Try more coding-agent prompts</summary>
+            <div class="code-comparison">
+              <div>
+                <div class="agent-terminal">
+                  <div class="terminal-header">
+                    <span class="terminal-title">
+                      <span class="terminal-dots" aria-hidden="true"
+                        ><i></i><i></i><i></i></span
+                      >Example prompt · Local dev app
+                    </span>
+                    <button
+                      class="copy-button"
+                      type="button"
+                      data-copy="prompt-local-app"
+                      aria-label="Copy local app audit prompt"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p class="terminal-prompt">
+                    <span class="prompt-symbol" aria-hidden="true">›</span
+                    ><span id="prompt-local-app"
+                      >Audit my local dev server at
+                      <span translate="no">http://127.0.0.1:3000</span> with
+                      Locale QA across desktop (1280x800) and mobile (390x844),
+                      using <span translate="no">--pseudo-loc</span> and
+                      <span translate="no">--crop-dir qa-shots</span>. List
+                      every critical issue with selector and pixel budget, fix
+                      them, and re-run to confirm exit 0.</span
+                    ><span class="terminal-cursor" aria-hidden="true"></span>
+                  </p>
+                </div>
+                <p class="caption">
+                  Add <code>--ready-selector '#app-ready'</code> if translations
+                  load asynchronously.
+                </p>
+              </div>
+
+              <div>
+                <div class="agent-terminal">
+                  <div class="terminal-header">
+                    <span class="terminal-title">
+                      <span class="terminal-dots" aria-hidden="true"
+                        ><i></i><i></i><i></i></span
+                      >Example prompt · IME &amp; Casebook check
+                    </span>
+                    <button
+                      class="copy-button"
+                      type="button"
+                      data-copy="prompt-ime-casebook"
+                      aria-label="Copy IME and Casebook prompt"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <p class="terminal-prompt">
+                    <span class="prompt-symbol" aria-hidden="true">›</span
+                    ><span id="prompt-ime-casebook"
+                      >Run the Locale QA regression suite (<span translate="no"
+                        >npm test</span
+                      >) and inspect our keydown/input handlers with IME Doctor
+                      for unguarded Enter, Escape, or composition value
+                      rewrites. Report what was verified synthetically vs. what
+                      needs manual OS IME testing.</span
+                    ><span class="terminal-cursor" aria-hidden="true"></span>
+                  </p>
+                </div>
+                <p class="caption">
+                  See <code>SKILL.md</code> for the closed-loop agent repair
+                  protocol.
+                </p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 8: FAQ -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-heading">
+            <h2>Common questions</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Does Locale QA edit my source code automatically?</summary>
+              <p>
+                No. Locale QA is strictly a verification and evidence tool. It
+                outputs JSON findings, terminal summaries, and optional element
+                crops so a human developer or coding agent can apply fixes and
+                re-run the exact same check to verify exit 0.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                Why are the npm package, CLI bin, and skill ID named
+                <code>locale-layout-qa</code>?
+              </summary>
+              <p>
+                The product name is <strong>Locale QA</strong> because it now
+                covers layout, fonts, translation integrity, IME, data, Unicode,
+                journeys, and computed accessibility. The package name, binary,
+                and skill identifier remain <code>locale-layout-qa</code> so
+                existing scripts and agent installations keep working without
+                breaking changes.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>Does exit code 0 guarantee full coverage?</summary>
+              <p>
+                No. Exit <code>0</code> means the configured gates passed. Always
+                inspect <code>localeCoverage</code>, <code>ime.coverage</code>,
+                and <code>scenarios.coverage</code> in the JSON report—or pass
+                <code>--require-coverage</code> so missing or skipped modules
+                fail with exit <code>1</code>.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                Do synthetic IME and CDP accessibility checks replace native OS
+                testing?
+              </summary>
+              <p>
+                No. Synthetic IME scenarios dispatch scripted DOM composition
+                events to verify JavaScript event guards
+                (<code>native: unsupported</code>), and <code>a11y</code> checks
+                Chromium's computed accessibility tree via CDP
+                (<code>native: manual_required</code>). Real OS input methods,
+                screen readers (VoiceOver, NVDA, JAWS), Safari, and Firefox
+                still require separate checks.
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                How does Locale QA handle sensitive data in screenshots and JSON
+                reports?
+              </summary>
+              <p>
+                Always test with synthetic data and test accounts. Screenshots
+                are opt-in and automatically mask form controls and elements
+                marked <code>data-private</code>. JSON reports redact common
+                credential keys and support step-level
+                <code>redact: true</code>, though visible page text or selected
+                values may still appear—review reports before sharing.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Locale QA · Catch bugs that only appear in another language.</p>
+        <div class="footer-links">
+          <a href="https://github.com/4yuying/locale-qa">GitHub</a>
+          <a
+            href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+            >Bug Casebook</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/SKILL.md"
+            >SKILL.md</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/LICENSE"
+            >MIT license</a
+          >
+          <a href="./zh-TW/" lang="zh-TW" data-language="zh-TW">繁體中文</a>
+          <a href="./ja/" lang="ja" data-language="ja">日本語</a>
+          <a href="./ko/" lang="ko" data-language="ko">한국어</a>
+        </div>
+      </div>
+    </footer>
+
+    <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+    <a class="back-to-top" href="#top" aria-label="Back to top" hidden>
+      <span aria-hidden="true">↑</span> Top
+    </a>
+  </body>
+</html>
