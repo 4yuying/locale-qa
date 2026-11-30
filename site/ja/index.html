@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Locale QA：別の言語だけで起きるバグを見つける</title>
+    <meta
+      name="description"
+      content="別の言語だけで起きるバグを見つける。開発者とコーディングエージェント向けの多言語 Web テスト。再現可能な証拠で原因を調査し、修正を再検証できます。"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem("locale-qa-theme");
+        } catch {}
+        if (theme !== "light" && theme !== "dark")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "dark" ? "#1e1e2e" : "#ffffff";
+      })();
+    </script>
+    <script defer src="../assets/theme.js"></script>
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <script type="application/json" id="website-messages">
+      {
+        "Switch to light mode": "ライトモードに切り替え",
+        "Switch to dark mode": "ダークモードに切り替え",
+        "Copied": "コピー済み",
+        "Selected": "選択済み",
+        "Code copied to clipboard.": "コードをクリップボードにコピーしました。",
+        "Code selected. Use your keyboard to copy it.": "コードを選択しました。キーボードでコピーしてください。",
+        "Showing {count} of 22 paired cases": "22 組中 {count} 件を表示中",
+        "auto (min 140px)": "自動幅（最小 140px）",
+        "Fix: replace fixed width with min-width and allow wrapping.": "修正案：固定幅を min-width に置き換え、折り返しを許可してください。",
+        "Verified: label fits cleanly without ellipsis clipping.": "検証通過：ラベルは省略記号で切れずに収まっています。",
+        "English fits inside 140px. Switch to German (DE) or Pseudo (+35%) to expose the fixed-width bug.": "英語は 140px に収まります。ドイツ語（DE）または疑似ローカライズ（+35%）に切り替えて固定幅の不具合を再現してください。",
+        "Step 0 · Input payload ready": "ステップ 0 · 送信文字列の準備完了",
+        "Press 1. Send POST to submit the payload to the local API.": "「1. POST を送信」を押してローカル API にデータを送信してください。",
+        "Waiting for submission. HTTP 200 alone will not verify persistence.": "送信待ちです。HTTP 200 だけでは永続化を証明できません。",
+        "request_payload was accepted. Now press 2. Read back to inspect persisted storage.": "HTTP 200 を受信しました。続けて「2. 読み戻し検証」を押して保存値を確認してください。",
+        "Outgoing payload succeeded, but persisted bytes have not been checked via api_readback yet.": "送信は成功しましたが、api_readback による保存値の確認はまだ完了していません。",
+        "HTTP 200 returned on save, yet api_readback dropped supplementary Han U+20BB7 (𠮷) and ZWJ emoji modifiers (👩🏽‍💻).": "保存時に HTTP 200 を返しましたが、api_readback で補助漢字（𠮷）と結合絵文字（👩🏽‍💻）の一部が失われました。",
+        "api_readback matches the submitted UTF-8 string across supplementary Han, ZWJ emoji, and accented Latin.": "api_readback が送信した UTF-8 文字列と完全一致しました（補助漢字・結合絵文字・アクセント付きラテン文字すべて保持）。",
+        "UTF-16 slice(.slice(0, 10)) split a surrogate pair in half and produced a replacement character (U+FFFD).": "UTF-16 の slice でサロゲートペアが途中で分断され、置換文字（U+FFFD）が発生しました。",
+        "Intl.Segmenter grapheme truncation kept whole connected emoji intact with zero orphaned surrogates.": "Intl.Segmenter の書記素単位切り詰めで結合絵文字を壊さず保持しました。",
+        "Decomposed combining mark (e + U+0301) bypassed NFC normalization, breaking canonical search and deduplication.": "分解形式（NFD）のまま保存され、NFC 正規等価による検索と重複排除に失敗しました。",
+        "Server normalized to declared NFC form before persistence; canonical read-back matches expected code points.": "サーバーが保存前に宣言どおり NFC 正規化を行い、読み戻しコードポイントが一致しました。"
+      }
+    </script>
+    <script defer src="../assets/main.js"></script>
+    <script type="module" src="../assets/home.js"></script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Locale QA" />
+    <meta property="og:title" content="Locale QA：別の言語だけで起きるバグを見つける" />
+    <meta property="og:description" content="開発者とコーディングエージェント向けの多言語 Web テスト。再現可能な証拠で原因を調査し、修正を再検証できます。" />
+    <meta property="og:url" content="https://locale-qa.4yuying.tech/ja/" />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:image" content="https://locale-qa.4yuying.tech/assets/media/locale-qa-cover.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="810" />
+    <meta property="og:image:alt" content="レイアウトの不具合と修正後の検証結果を示す Locale QA のカバー画像" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="home-page" id="top">
+    <a class="skip-link" href="#main">メインコンテンツへ移動</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="Locale QA ホーム">
+          <span class="brand-name">Locale QA</span>
+          <span class="brand-caption">別の言語だけで起きるバグを見つける。</span>
+        </a>
+        <nav class="navigation" aria-label="メインナビゲーション">
+          <a href="#setup" class="nav-start">クイックスタート</a>
+          <a href="#layout-example">体験デモ</a>
+          <a href="#casebook">事例集</a>
+          <a href="#scope">検証範囲</a>
+          <a href="#videos">動画</a>
+        </nav>
+        <div class="header-social">
+          <details class="language-picker">
+            <summary>
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex: none">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4" ry="9" />
+                <path d="M3 12h18" />
+              </svg> <span>日本語</span>
+            </summary>
+            <nav aria-label="言語を選択">
+              <a href="../?lang=en" lang="en" dir="ltr" data-language="en">English</a>
+              <a href="../zh-TW/" lang="zh-TW" dir="ltr" data-language="zh-TW"
+                >繁體中文</a
+              >
+              <a
+                href="./"
+                lang="ja"
+                dir="ltr"
+                data-language="ja"
+                aria-current="true"
+                >日本語</a
+              >
+              <a href="../ko/" lang="ko" dir="ltr" data-language="ko">한국어</a>
+            </nav>
+          </details>
+          <button
+            class="theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="カラーテーマを切り替え"
+            hidden
+          >
+            <svg
+              class="theme-moon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z" />
+            </svg>
+            <svg
+              class="theme-sun"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+              />
+            </svg>
+          </button>
+          <a
+            class="nav-github"
+            href="https://github.com/4yuying/locale-qa"
+            aria-label="GitHub の Locale QA"
+            title="GitHub の Locale QA"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="container hero home-hero" id="setup">
+        <div class="home-start-grid">
+          <div>
+            <p class="eyebrow">ローカル CLI · Playwright · Chromium · CDP</p>
+            <h1>別の言語だけで起きる<br />バグを見つける。</h1>
+            <p class="lede">
+              開発者とコーディングエージェントのための多言語 Web
+              テスト。再現可能な証拠で原因を特定し、修正を検証できます。
+            </p>
+            <div class="actions">
+              <a class="button" href="#layout-example">インタラクティブデモを試す</a>
+              <a class="button secondary" href="#install">Locale QA をインストール</a>
+            </div>
+          </div>
+
+          <div class="home-setup" id="install">
+            <div class="home-setup-agent">
+              <h2>インストールと初回テスト</h2>
+              <p>コーディングエージェントにこのまま貼り付けて使えます：</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >コーディングエージェント
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="home-install-prompt"
+                    aria-label="セットアッププロンプトをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="home-install-prompt"
+                    ><span translate="no"
+                      >https://github.com/4yuying/locale-qa.git</span
+                    >
+                    を <span translate="no">locale-qa</span> へ clone し、
+                    <span translate="no">locale-qa/SKILL.md</span> を読んだうえで
+                    <span translate="no"
+                      >npm ci &amp;&amp; npx playwright install chromium</span
+                    >
+                    を実行してください。<span translate="no">npm run serve:demo</span>
+                    を起動し、<span translate="no">broken.html</span>
+                    を切り抜き付きで検査（終了コード 1 想定）したあと、
+                    <span translate="no">fixed.html</span> が終了コード 0
+                    で通過することを確認してください。</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+
+            <details class="home-setup-command" open>
+              <summary>ターミナル 1 — 取得・インストール・デモ起動：</summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>ターミナル 1 · このまま起動を維持</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="setup-command"
+                    aria-label="ターミナル 1 のインストールコマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <pre><code id="setup-command">git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
+npm ci
+npx playwright install chromium
+npm run serve:demo</code></pre>
+              </div>
+              <p class="caption">
+                Node.js 22 以降と <code>git</code> が必要です。ターミナル 1 は開いたままにしてください（Linux／CI は
+                <code>--with-deps</code> と <code>fonts-noto-cjk</code>）。パッケージ／CLI／スキル名は
+                <code>locale-layout-qa</code> を維持しています。
+              </p>
+            </details>
+
+            <details class="home-install-options" open>
+              <summary>ターミナル 2 — デモ検証と自分のアプリ検査：</summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>ターミナル 2 · locale-qa/ で別ターミナルを開く</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="first-audit-command"
+                    aria-label="ターミナル 2 のチェックコマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <pre><code id="first-audit-command"># 1. 故障デモ（終了コード 1 で失敗するのが正常）
+npm run qa -- --url http://127.0.0.1:4173/broken.html \
+  --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
+
+# 2. 修正デモ（終了コード 0 で通過）
+npm run qa -- --url http://127.0.0.1:4173/fixed.html \
+  --viewports 1280x800 --out qa-report-fixed.json</code></pre>
+              </div>
+              <ol class="setup-steps-note">
+                <li>
+                  <strong>故障デモの <code>exit 1</code>：</strong>導入と検出が正常に機能し、<code>qa-report.json</code>
+                  と <code>qa-shots/</code> が生成された証拠です。
+                </li>
+                <li>
+                  <strong>修正デモの <code>exit 0</code>：</strong>修正後の通過を確認します。
+                </li>
+                <li>
+                  <strong>自分のアプリを検査：</strong>自分のアプリ側ディレクトリから
+                  <code
+                    >node /path/to/locale-qa/scripts/run-qa.js --url
+                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                  >
+                  を実行します。
+                </li>
+              </ol>
+              <nav class="home-install-resources" aria-label="クイックリンク">
+                <span>移動：</span>
+                <a href="#layout-example">レイアウト実験室</a>
+                <a href="#unicode-example">Unicode 読み戻し</a>
+                <a href="#casebook">22 組の事例集</a>
+                <a href="#scope">検証範囲</a>
+              </nav>
+            </details>
+
+            <p class="home-expert-shortcut">
+              42 秒の紹介動画や 2 分半の入門チュートリアルもあります。
+              <a href="#videos">紹介・チュートリアル動画を見る ↓</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="home-reading-links">
+          <div>
+            <a class="text-link" href="#layout-example">直接 URL チェック →</a>
+            <p>
+              設定不要で翻訳後レイアウト・フォント・RTL・テキスト整合性を検証（下でライブ体験可能）。
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#casebook">IME・シナリオ検証 →</a>
+            <p>
+              合成 IME・保存データ精度・Unicode 読み戻し・言語切替フロー・計算済み A11y を設定検証。
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#scope">エージェント &amp; CI 連携 →</a>
+            <p>
+              純粋な JSON レポート、カバレッジ、未処理 JS 例外捕捉、終了コード 0 / 1 / 2 ゲート。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- STICKY / RAIL NAV -->
+      <details class="home-page-nav" data-home-nav>
+        <summary class="container">
+          <span>このページの内容</span>
+          <span
+            class="home-nav-current"
+            data-home-nav-current
+            aria-hidden="true"
+            >セットアップ</span
+          >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" />
+          </svg>
+        </summary>
+        <nav class="home-nav-links" aria-label="このページの内容">
+          <div class="container">
+            <p class="home-nav-title">このページの内容</p>
+            <ul>
+              <li><a href="#setup" aria-current="location">セットアップ</a></li>
+              <li><a href="#how-it-works">仕組み</a></li>
+              <li><a href="#layout-example">レイアウト切り詰め</a></li>
+              <li><a href="#unicode-example">Unicode 読み戻し</a></li>
+              <li><a href="#casebook">22 組の事例集</a></li>
+              <li><a href="#scope">検証範囲と境界</a></li>
+              <li><a href="#first-check">動画とデモ</a></li>
+              <li><a href="#checks">チェックの選び方</a></li>
+              <li><a href="#faq">よくある質問</a></li>
+            </ul>
+          </div>
+        </nav>
+      </details>
+
+      <!-- SECTION 1: HOW IT WORKS -->
+      <section class="section" id="how-it-works">
+        <div class="container">
+          <div class="section-heading">
+            <h2>仕組み</h2>
+          </div>
+          <p class="lede">
+            多言語化の不具合は見た目だけでは終わりません。Locale QA はレイアウト寸法、CDP
+            フォント情報、未処理ページ例外、合成 IME トレース、API 読み戻し、計算済みアクセシビリティを 1 つの
+            JSON レポートにまとめ、根拠ある修正と再確認を支援します。
+          </p>
+          <ol class="home-workflow">
+            <li>
+              <h3>URL またはシナリオを指定</h3>
+              <p>
+                <code>--url</code> だけで読み取り専用のページ検査を実行でき、対話や保存確認には
+                <code>--scenario-config</code> や <code>--ime-config</code> を追加できます。
+              </p>
+            </li>
+            <li>
+              <h3>構造化された証拠を確認</h3>
+              <p>
+                ルールコード、セレクタ、ピクセル予算（<code>pixelBudget</code>）、切り抜き画像、<code>api_readback</code>
+                の差分を機械可読な JSON で取得します。
+              </p>
+            </li>
+            <li>
+              <h3>修正後、同じ条件で再検証</h3>
+              <p>
+                Locale QA はソースコードを自動編集しません。開発者またはエージェントが修正後、同一条件で再実行して終了コード
+                0 を確認します。
+              </p>
+            </li>
+          </ol>
+
+          <details class="home-evidence-details" open>
+            <summary>broken.html の調査手順を詳しく見る</summary>
+            <p class="comparison-question">
+              なぜ <code>broken.html</code> は 1280×800 で
+              <strong>重大指摘 7 件</strong>・<strong>終了コード 1</strong> になったのか？
+            </p>
+            <figure class="home-role-comparison">
+              <div
+                class="manual-investigation step-comparison"
+                data-step-comparison
+              >
+                <h3 class="comparison-label">ステップごとに証拠を読む</h3>
+                <div
+                  class="step-selector"
+                  role="group"
+                  aria-label="レポートの確認段階を切り替え"
+                >
+                  <button
+                    type="button"
+                    data-select-step="1"
+                    aria-pressed="true"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>01</span> ピクセル予算
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="2"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>02</span> フォントと RTL
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="3"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>03</span> 判定と再確認
+                  </button>
+                </div>
+                <div class="expert-analysis-grid">
+                  <div class="code-block expert-assembly">
+                    <div class="code-header">
+                      <span>qa-report.json · 検出結果の抜粋</span>
+                    </div>
+                    <pre><code id="report-excerpt"><span class="code-step is-active" data-step="1">{
+  "id": "LLQA-001",
+  "code": "TEXT_TRUNCATED",
+  "severity": "critical",
+  "selector": "button.btn-de",
+  "pixelBudget": {
+    "containerWidthPx": 140,
+    "contentWidthPx": 248,
+    "excessPx": 108
+  }
+}</span>
+<span class="code-step" data-step="2">{
+  "code": "CJK_SERIF_FALLBACK",
+  "selector": "p.cjk-block",
+  "observedFont": "PMingLiU"
+},
+{
+  "code": "MISSING_RTL_DIRECTION",
+  "selector": "div.ar-block",
+  "expected": "dir=rtl"
+}</span>
+<span class="code-step" data-step="3">{
+  "gate": {
+    "exitCode": 1,
+    "reason": "severity_threshold_exceeded"
+  },
+  "summary": {
+    "criticalCount": 7,
+    "warningCount": 0,
+    "cropsSaved": 6
+  }
+}</span></code></pre>
+                  </div>
+                  <aside class="expert-reasoning" aria-label="検出内容の解説">
+                    <div
+                      id="report-reasoning"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      <div class="expert-thought" data-step-note="1">
+                        <p class="thought-label">01 · なぜボタンが切れたのか？</p>
+                        <p>
+                          <code>button.btn-de</code> が固定の
+                          <strong>width: 140px</strong> と改行禁止を指定しており、248px
+                          必要なドイツ語ラベルが 108px 分省略記号で切れています。
+                        </p>
+                        <p class="expert-task">
+                          24px の余白付き赤枠切り抜きが <code>qa-shots/</code> に保存されます。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>コンテナ幅</dt>
+                            <dd>140px</dd>
+                          </div>
+                          <div>
+                            <dt>超過幅</dt>
+                            <dd>+108px</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="2" hidden>
+                        <p class="thought-label">02 · ほかに何が壊れていたのか？</p>
+                        <p>
+                          CDP フォント検査が意図しない明朝体フォールバック（<strong>PMingLiU</strong>）を検出し、同時に要素の重なり、未展開プレースホルダー、翻訳キー露出、アラビア語の
+                          <code>dir="rtl"</code> 指定漏れも捕捉しました。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>lang 欠落</dt>
+                            <dd>&lt;html&gt;</dd>
+                          </div>
+                          <div>
+                            <dt>アラビア語方向</dt>
+                            <dd>rtl 未指定</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="3" hidden>
+                        <p class="thought-label">03 · 修正をどう確認するか？</p>
+                        <p>
+                          同じコマンドで <code>fixed.html</code> を再実行し、
+                          <strong>gate.exitCode === 0</strong> と
+                          <strong>coverage</strong> の両方で全プローブ実行を確認します。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>broken.html</dt>
+                            <dd>7 critical · exit 1</dd>
+                          </div>
+                          <div>
+                            <dt>fixed.html</dt>
+                            <dd>0 critical · exit 0</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </div>
+                    <img
+                      class="expert-illustration"
+                      src="../assets/figures/qa-inspector.svg"
+                      alt="140px のボタン枠から 108px はみ出している寸法図"
+                      loading="lazy"
+                      width="180"
+                      height="124"
+                    />
+                    <p class="expert-caption">Playwright と CDP による実測値</p>
+                  </aside>
+                </div>
+                <p class="manual-work-summary">
+                  <strong>すべての指摘にセレクタ・ピクセル予算・証拠取得元が紐づく</strong>ため、原因箇所へ直行できます。
+                </p>
+              </div>
+
+              <div class="agent-investigation">
+                <p class="comparison-label">エージェントに調査と再検証を任せる</p>
+                <div class="agent-terminal">
+                  <div class="terminal-header">
+                    <span class="terminal-title">
+                      <span class="terminal-dots" aria-hidden="true"
+                        ><i></i><i></i><i></i></span
+                      >プロンプト例 · 修正ループ
+                    </span>
+                    <button
+                      class="copy-button"
+                      type="button"
+                      data-copy="home-analysis-prompt"
+                      aria-label="修正ループプロンプトをコピー"
+                    >
+                      コピー
+                    </button>
+                  </div>
+                  <p class="terminal-prompt">
+                    <span class="prompt-symbol" aria-hidden="true">›</span
+                    ><span id="home-analysis-prompt"
+                      ><span translate="no"
+                        >http://127.0.0.1:4173/broken.html</span
+                      >
+                      を Locale QA（1280x800、<span translate="no">--json</span>）で検査し、すべての重大なレイアウト・フォント・翻訳・RTL
+                      不具合を修正したうえで、同じ画面サイズで再実行して終了コード 0
+                      を確認してください。</span
+                    ><span class="terminal-cursor" aria-hidden="true"></span>
+                  </p>
+                  <div class="agent-reply">
+                    <p class="reply-label">実行結果の例 · 再検証通過</p>
+                    <p>
+                      固定の <code>width: 140px</code> を <code>min-width</code>
+                      と折り返し対応に変更し、ゴシック系 CJK フォント・<code>dir="rtl"</code>・翻訳キーを修正。
+                    </p>
+                    <div class="agent-percent-rule">
+                      <code>broken.html → 7 critical (exit 1)</code
+                      ><span aria-hidden="true">↓</span
+                      ><strong>fixed.html → 0 critical (exit 0)</strong>
+                    </div>
+                  </div>
+                </div>
+                <dl class="agent-evidence-roles">
+                  <div>
+                    <dt>Locale QA の役割</dt>
+                    <dd>
+                      再現可能な JSON 証拠、ピクセル予算、CDP フォント実測、切り抜き画像、終了コード判定を出力します。
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>開発者・エージェントの役割</dt>
+                    <dd>
+                      ソースコードや翻訳を修正し、同じ引数で再実行して回帰解消を証明します。
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <figcaption>
+                同梱デモ <code>demo/broken.html</code> と <code>demo/fixed.html</code>（1280×800）の実行出力より抜粋。
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 2: EXAMPLE 01 -->
+      <section class="section" id="layout-example">
+        <div class="container">
+          <p class="home-examples-intro">
+            2 つの代表的な不具合をブラウザ上でそのまま体験できます：翻訳によるボタン切り詰めと、HTTP
+            200 の裏で起きる Unicode 欠落です。
+          </p>
+          <div class="section-heading">
+            <p class="eyebrow">体験 01 · レイアウトと翻訳整合性</p>
+            <h2>なぜドイツ語ボタンの文字が切れたのか？</h2>
+          </div>
+          <p class="lede">
+            英語では問題なく収まる固定幅ボタンも、ドイツ語や疑似ローカライズでは 30%〜75%
+            ほど長くなります。下のライブ計測で実際の DOM 寸法を試してみてください。
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. 直接 URL チェックを実行</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >ターミナル · ページ監査
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="layout-cli-cmd"
+                    aria-label="レイアウト検査コマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="layout-cli-cmd"
+                    >npm run qa -- --url http://127.0.0.1:4173/broken.html
+                    --viewports 1280x800 --crop-dir qa-shots --out
+                    qa-report.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. ピクセル予算を読み取る</h3>
+              <p>
+                <code>demo/broken.html</code> の <code>button.btn-de</code> は
+                <code>width: 140px</code> と省略記号切り詰めを固定しています。英語は収まりますがドイツ語は
+                <code>248px</code> 必要で <code>108px</code> 切れます。翻訳が届く前でも
+                <code>--pseudo-loc</code> を使えば同じ不具合を早期発見できます。
+              </p>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. ライブはみ出し計測を試す</h3>
+              <p>
+                英語は 140px に収まります。<strong>ドイツ語（DE）</strong>や
+                <strong>疑似ローカライズ（+35%）</strong>を押して実ブラウザの
+                <code>scrollWidth &gt; clientWidth</code> 切り詰めを確認し、<strong>修正後 CSS</strong>
+                で解消を確かめてください。
+              </p>
+
+              <figure class="interactive-lab" data-overflow-lab>
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="テスト言語を選択"
+                >
+                  <button type="button" data-lab-locale="en" aria-pressed="true">
+                    英語 (EN)
+                  </button>
+                  <button type="button" data-lab-locale="de" aria-pressed="false">
+                    ドイツ語 (DE)
+                  </button>
+                  <button type="button" data-lab-locale="ja" aria-pressed="false">
+                    日本語 (JA)
+                  </button>
+                  <button type="button" data-lab-locale="ar" aria-pressed="false">
+                    アラビア語 (AR · RTL)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="pseudo"
+                    aria-pressed="false"
+                  >
+                    疑似ローカライズ (+35%)
+                  </button>
+                </div>
+
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="CSS ルールを選択"
+                >
+                  <button type="button" data-lab-mode="broken" aria-pressed="true">
+                    不具合 CSS（固定幅）
+                  </button>
+                  <button type="button" data-lab-mode="fixed" aria-pressed="false">
+                    修正後 CSS（min-width + 折り返し）
+                  </button>
+                </div>
+
+                <label class="lab-slider-row">
+                  <span>ボタンのコンテナ幅</span>
+                  <output data-lab-width-out>140px</output>
+                  <input
+                    type="range"
+                    min="120"
+                    max="320"
+                    step="4"
+                    value="140"
+                    data-lab-width
+                  />
+                </label>
+
+                <div class="overflow-stage">
+                  <div class="overflow-stage-label">
+                    <span data-lab-stage-meta
+                      >button.btn-de · width: 140px;</span
+                    >
+                  </div>
+                  <div
+                    class="overflow-preview-btn mode-broken"
+                    data-overflow-preview
+                  >
+                    Manage privacy
+                  </div>
+                </div>
+
+                <div class="lab-readout state-pass" data-lab-readout role="status">
+                  DOM 寸法を計測中…
+                </div>
+
+                <figcaption>
+                  ブラウザ自身の <code>clientWidth</code> と <code>scrollWidth</code>
+                  を実測しています（Locale QA が Playwright 上で実行する判定と同じ仕組み）。
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>実際の CSS 差分・切り抜き画像・ループ動画を見る</summary>
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header"><span>demo/broken.html · exit 1</span></div>
+                <pre><code>.btn-de {
+  <span class="code-key">width: 140px;</span>
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header"><span>demo/fixed.html · exit 0</span></div>
+                <pre><code>.btn-de {
+  <span class="code-key">min-width: 140px;</span>
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}</code></pre>
+              </div>
+            </div>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="broken.html のドイツ語ボタン切り詰め検出と fixed.html での通過確認ループ"
+              >
+                <source
+                  src="../assets/media/locale-qa-layout-evidence.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                <code>broken.html</code>（exit 1）と <code>fixed.html</code>（exit 0）の実際の検証記録。
+              </figcaption>
+            </figure>
+
+            <div class="media-grid-3">
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/01-layout-defect-annotated.png"
+                  alt="demo/broken.html 上の複数欠陥を示した注釈付きスクリーンショット"
+                  loading="lazy"
+                />
+                <figcaption>01 · broken.html の注釈付き不具合</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/02-evidence-report-crop-annotated.png"
+                  alt="button.btn-de の 24px 切り抜きと pixelBudget JSON を示す exit 1 レポート"
+                  loading="lazy"
+                />
+                <figcaption>02 · exit 1 レポートと 24px 切り抜き</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/03-after-fix-verified-annotated.png"
+                  alt="修正後の demo/fixed.html が exit 0 で通過した検証画面"
+                  loading="lazy"
+                />
+                <figcaption>03 · 修正後の再検証通過（exit 0）</figcaption>
+              </figure>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 3: EXAMPLE 02 -->
+      <section class="section" id="unicode-example">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">体験 02 · 不具合事例集（raw-roundtrip）</p>
+            <h2>なぜ HTTP 200 でも文字が消えるのか？</h2>
+          </div>
+          <p class="lede">
+            <code>POST</code> が HTTP 200 を返しても、補助漢字や結合絵文字がデータベースに無事保存されたとは限りません。Locale
+            QA は再読み込み後に <code>api_readback</code> で実際の保存値を照合します。
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. 事例集ペアを実行</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >ターミナル · 事例集の実行
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="casebook-cli-cmd"
+                    aria-label="事例集コマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="casebook-cli-cmd"
+                    >npm run qa -- --casebook broken --case raw-roundtrip --out
+                    qa-report-broken.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. 送信データと読み戻しを比較</h3>
+              <p>故障版と修正版のローカル API に対し、まったく同じアサーションを実行します：</p>
+              <dl class="percent-rules">
+                <div>
+                  <dt>送信リクエスト（request_payload）</dt>
+                  <dd>
+                    <span>正しい UTF-8 を送信し、HTTP 200 を受信。</span>
+                    <code>POST /api/records → "𠮷野家 · 👩🏽‍💻 · Café" (200)</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>保存後の読み戻し（api_readback）</dt>
+                  <dd>
+                    <span>故障版は再読込時に 4 バイト文字を欠落。</span>
+                    <code>GET /api/records → "??野家 · 👩?? · Café" (exit 1)</code>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. 往復読み戻しをステップ実行</h3>
+              <p>
+                事例と API バージョンを選び、<strong>1. POST を送信</strong> →
+                <strong>2. 読み戻し検証</strong> の順に押して違いを確認してください。
+              </p>
+
+              <figure class="interactive-lab" data-roundtrip-lab>
+                <div class="lab-controls-row" role="group" aria-label="API バージョンを選択">
+                  <button type="button" data-rt-variant="broken" aria-pressed="true">
+                    故障版 API
+                  </button>
+                  <button type="button" data-rt-variant="fixed" aria-pressed="false">
+                    修正版 API
+                  </button>
+                </div>
+
+                <div class="lab-controls-row" role="group" aria-label="Unicode 事例を選択">
+                  <button type="button" data-rt-case="raw-roundtrip" aria-pressed="true">
+                    raw-roundtrip
+                  </button>
+                  <button type="button" data-rt-case="grapheme-limit" aria-pressed="false">
+                    grapheme-limit
+                  </button>
+                  <button type="button" data-rt-case="nfc-storage" aria-pressed="false">
+                    nfc-storage
+                  </button>
+                </div>
+
+                <div class="roundtrip-screen">
+                  <span class="rt-stage-tag" data-rt-stage-tag
+                    >ステップ 0 · 送信文字列の準備完了</span
+                  >
+                  <div class="roundtrip-value" data-rt-value>
+                    𠮷野家 · 👩🏽‍💻 · Café
+                  </div>
+                  <div class="roundtrip-diff" data-rt-diff>
+                    「1. POST を送信」を押してください。
+                  </div>
+                </div>
+
+                <div class="lab-controls-row">
+                  <button type="button" data-rt-action="send">1. POST を送信</button>
+                  <button type="button" data-rt-action="readback" disabled>
+                    2. 読み戻し検証
+                  </button>
+                  <button type="button" class="lab-reset" data-rt-action="reset">
+                    リセット
+                  </button>
+                </div>
+
+                <div class="lab-readout" data-rt-status role="status">送信待ちです。</div>
+
+                <figcaption>
+                  Locale QA の <code>raw-roundtrip</code>・<code>grapheme-limit</code>・<code>nfc-storage</code>
+                  事例集アサーションの対話モデル。
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>実際の JSON 証拠と記録動画を見る</summary>
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>qa-report-broken.json · UNICODE_TEXT_ROUNDTRIP</span>
+                </div>
+                <pre><code>{
+  "code": "UNICODE_TEXT_ROUNDTRIP",
+  "scenarioId": "raw-roundtrip-broken",
+  "step": 8,
+  "evidence": {
+    <span class="code-key">"source": "api_readback",</span>
+    <span class="code-key">"httpStatus": 200</span>
+  }
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header"><span>修正版を再検証</span></div>
+                <pre><code>npm run qa -- --casebook fixed \
+  --case raw-roundtrip \
+  --out qa-report-fixed.json
+
+# gate.exitCode: 0
+# scenarios.coverage.unicode: passed</code></pre>
+              </div>
+            </div>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="raw-roundtrip 事例集の故障版と修正版の比較動画"
+              >
+                <source
+                  src="../assets/media/locale-qa-unicode-roundtrip.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                <code>--casebook broken --case raw-roundtrip</code>（exit 1）と
+                <code>--casebook fixed</code>（exit 0）の実行記録。
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 4: CASEBOOK -->
+      <section class="section" id="casebook">
+        <div class="container">
+          <div class="home-showcase-heading">
+            <div>
+              <h2>22 組の不具合事例集。</h2>
+              <p class="lede">
+                4 つのシナリオモジュールそれぞれに独立した <code>broken</code> と
+                <code>fixed</code> フィクスチャを同梱し、専用のローカルサーバーを自動起動・停止して検証できます。
+              </p>
+            </div>
+            <a
+              class="text-link"
+              href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+              >事例集ドキュメント →</a
+            >
+          </div>
+
+          <div class="home-case-grid">
+            <article class="home-case-card">
+              <p class="eyebrow">データ（data）· 8 組</p>
+              <h3>ロケール金額、小数精度、DST 切り替え</h3>
+              <p>
+                フランス語・ドイツ語の区切り文字、フォーカス移動時の小数第 5
+                位保持、単位変換、うるう日 <code>2024-02-29</code>、カトマンズの 45
+                分時差、ニューヨークの DST 欠損・重複時刻を検証。
+              </p>
+              <p class="case-ids">
+                localized-money · focus-blur-precision · dst-gap · dst-fold
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">Unicode（unicode）· 8 組</p>
+              <h3>API 読み戻し、書記素上限、国際フォーム</h3>
+              <p>
+                4 バイト漢字と結合絵文字の保存欠落、サロゲート分断、NFC 正規化検索・重複排除、単一姓名（mononym）、国際電話番号、国別住所ルールを検証。
+              </p>
+              <p class="case-ids">
+                raw-roundtrip · grapheme-limit · nfc-storage · one-part-name
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">フロー &amp; A11y · 6 組</p>
+              <h3>言語切替時の状態保持、iframe、計算済み名前</h3>
+              <p>
+                言語切替後のカート・下書き保持、国切替による必須項目の更新、アラビア語
+                RTL 埋め込み iframe、CDP 計算済みアクセシビリティ名を検証。
+              </p>
+              <p class="case-ids">
+                journey-cart-language · journey-embedded-language ·
+                a11y-dialog-focus-language
+              </p>
+            </article>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>全 22 組の事例一覧を見る</summary>
+            <div
+              class="lab-controls-row"
+              data-casebook-filter
+              role="group"
+              aria-label="モジュール別に絞り込む"
+            >
+              <button type="button" data-filter-module="all" aria-pressed="true">
+                すべて (22)
+              </button>
+              <button type="button" data-filter-module="data" aria-pressed="false">
+                data (8)
+              </button>
+              <button type="button" data-filter-module="unicode" aria-pressed="false">
+                unicode (8)
+              </button>
+              <button type="button" data-filter-module="journey" aria-pressed="false">
+                journey (3)
+              </button>
+              <button type="button" data-filter-module="a11y" aria-pressed="false">
+                a11y (3)
+              </button>
+            </div>
+            <p class="caption" data-casebook-count role="status">
+              22 組中 22 件を表示中
+            </p>
+            <div class="evidence-table-wrap">
+              <table class="evidence-table">
+                <thead>
+                  <tr>
+                    <th scope="col">モジュール</th>
+                    <th scope="col">事例 ID</th>
+                    <th scope="col">検証内容・ユーザー影響</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>localized-money</code></td><td>仏独の金額編集、負数、桁区切り、保存精度と EUR 通貨</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>focus-blur-precision</code></td><td>丸め表示欄を閲覧しただけで小数第 5 位が失われないこと</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>percentage-scale</code></td><td>表示百分率と内部保存比率の整合</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>quantity-units</code></td><td>cm から m への単位切替で物理量が保たれること</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>calendar-leap-day</code></td><td>ブラウザとアプリの時差があっても 2024-02-29 を保持</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>instant-offset</code></td><td>日付境界付近の瞬間時刻をカトマンズ（+05:45）で正しく表示</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>dst-gap</code></td><td>存在しないニューヨーク夏時間時刻を拒否し既存記録を保持</td></tr>
+                  <tr data-case-row="data"><td><span class="case-module-tag">data</span></td><td><code>dst-fold</code></td><td>重複するニューヨーク時刻で選択した側の実体を保存</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>raw-roundtrip</code></td><td>混在スクリプト・結合記号・補助漢字（𠮷）・結合絵文字（👩🏽‍💻）の API 読み戻し</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>grapheme-limit</code></td><td>書記素単位で切り詰め、サロゲート分断を検出</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>nfc-storage</code></td><td>分解入力を宣言どおり NFC で保存</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>canonical-search</code></td><td>正規等価な検索語で同一レコード ID を返すこと</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>canonical-duplicate</code></td><td>正規等価な表記のタグを 1 件に重複排除</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>one-part-name</code></td><td>単一姓名（mononym）の前後端整合と読み戻し</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>international-phone</code></td><td>英国の国内・国際番号表記を正規形式に統一</td></tr>
+                  <tr data-case-row="unicode"><td><span class="case-module-tag">unicode</span></td><td><code>address-country</code></td><td>住所の国切替に応じて表示項目と必須検証を更新</td></tr>
+                  <tr data-case-row="journey"><td><span class="case-module-tag">journey</span></td><td><code>journey-cart-language</code></td><td>言語切替後もロケール設定・下書き・SKU・数量・注文を保持</td></tr>
+                  <tr data-case-row="journey"><td><span class="case-module-tag">journey</span></td><td><code>journey-country-required-region</code></td><td>国切替で新たに必須となった地域欄が表示・入力・送信できること</td></tr>
+                  <tr data-case-row="journey"><td><span class="case-module-tag">journey</span></td><td><code>journey-embedded-language</code></td><td>埋め込み予約 iframe がアラビア語と RTL に追従し枠選択できること</td></tr>
+                  <tr data-case-row="a11y"><td><span class="case-module-tag">a11y</span></td><td><code>a11y-collection-translation-object</code></td><td>計算済み名前にオブジェクト展開ではなくドイツ語ラベルが含まれること</td></tr>
+                  <tr data-case-row="a11y"><td><span class="case-module-tag">a11y</span></td><td><code>a11y-validation-translation</code></td><td>フランス語検証エラー時に計算済み名前・説明・参照が更新されること</td></tr>
+                  <tr data-case-row="a11y"><td><span class="case-module-tag">a11y</span></td><td><code>a11y-dialog-focus-language</code></td><td>開いたダイアログを日本語へ切り替えてもフォーカスと表示が保たれること</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 5: SCOPE -->
+      <section class="section home-environments" id="scope">
+        <div class="container home-environment-grid">
+          <div>
+            <div class="section-heading">
+              <h2>Chromium で証明できることを自動化し、手動境界を明示。</h2>
+              <p class="lede">
+                すべてのレポートにカバレッジと証拠取得元を記録するため、未実行の検査を「合格」と誤認しません。
+              </p>
+            </div>
+            <ul class="boundary-list">
+              <li>
+                <strong>Chromium のみ自動化：</strong>すべての自動プローブとシナリオは Playwright
+                Chromium で動作します。Safari（WebKit）・Firefox（Gecko）・実機モバイルは別途確認が必要です。
+              </li>
+              <li>
+                <strong>合成 IME と OS ネイティブ IME の区別：</strong>合成 IME はスクリプト化された DOM
+                変換イベントで Web ハンドラを検証します。OS ネイティブ変換候補ウィンドウは手動確認が必要です（<code>native: unsupported</code>）。
+              </li>
+              <li>
+                <strong>計算済み A11y ツリーとスクリーンリーダーの区別：</strong><code>a11y</code>
+                は Chromium CDP の計算済みツリーを検証します。VoiceOver・NVDA・JAWS の読み上げは手動確認が必要です（<code>native: manual_required</code>）。
+              </li>
+              <li>
+                <strong>未処理例外とカバレッジ：</strong>ナビゲーション・待機・プローブ観察中に発生した未処理
+                JS 例外は <code>execution_error</code>（終了コード <code>2</code>）となり、<code>--fail-on none</code>
+                でも隠せません。通常の <code>console.error()</code> のみでは失敗しません。
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p>CI やエージェントで必須カバレッジを強制する例：</p>
+            <div class="agent-terminal">
+              <div class="terminal-header">
+                <span class="terminal-title">
+                  <span class="terminal-dots" aria-hidden="true"
+                    ><i></i><i></i><i></i></span
+                  >CI &amp; エージェント判定 · 必須カバレッジ
+                </span>
+                <button
+                  class="copy-button"
+                  type="button"
+                  data-copy="scope-ci-command"
+                  aria-label="必須カバレッジコマンドをコピー"
+                >
+                  コピー
+                </button>
+              </div>
+              <p class="terminal-prompt">
+                <span class="prompt-symbol" aria-hidden="true">$</span
+                ><span id="scope-ci-command"
+                  >npm run qa -- --casebook fixed --require-coverage
+                  data,unicode,journey,a11y --json</span
+                >
+              </p>
+            </div>
+            <p class="caption">
+              終了コード <code>0</code>：判定通過（coverage を必ず確認） · <code>1</code>：しきい値到達または必須カバレッジ不足 · <code>2</code>：設定エラー・通信障害・未処理ページ例外。
+            </p>
+            <figure class="media-frame">
+              <img
+                src="../assets/media/locale-qa-verification-scope.svg"
+                alt="直接 URL チェック、設定が必要なシナリオ、手動確認が必要な項目の 3 列検証範囲図"
+                loading="lazy"
+              />
+              <figcaption>直接 URL プローブ、設定シナリオ、手動確認項目の役割分担。</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: VIDEOS -->
+      <section class="section" id="first-check">
+        <div class="container">
+          <div class="start-row">
+            <div>
+              <p class="eyebrow">最初のチェック</p>
+              <h2>同梱デモで今すぐ Locale QA を体験。</h2>
+              <p>
+                初回のみ Playwright Chromium のダウンロードが必要ですが、依存準備後は
+                <code>broken.html</code>（exit 1 想定）と <code>fixed.html</code>（exit 0 想定）の実行自体は数秒で完了します。
+              </p>
+            </div>
+            <a class="button" href="#install">インストール手順へ ↑</a>
+          </div>
+
+          <div class="media-grid-2" id="videos">
+            <article class="media-card">
+              <video
+                controls
+                preload="metadata"
+                poster="../assets/media/locale-qa-cover.png"
+              >
+                <source src="../assets/media/locale-qa-intro.mp4" type="video/mp4" />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-intro.en.vtt"
+                  srclang="en"
+                  label="English"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-intro.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>製品紹介動画（0:42）</h3>
+                <p>
+                  レイアウト切り詰め、IME、Unicode 読み戻しの検出から修正後の再確認までを 42 秒で紹介。
+                </p>
+              </div>
+            </article>
+
+            <article class="media-card">
+              <video controls preload="metadata">
+                <source
+                  src="../assets/media/locale-qa-tutorial.mp4"
+                  type="video/mp4"
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-tutorial.en.vtt"
+                  srclang="en"
+                  label="English"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-tutorial.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>入門チュートリアル（2:30）</h3>
+                <p>
+                  Playwright Chromium の導入から <code>broken.html</code> 監査、切り抜き確認、<code>raw-roundtrip</code>
+                  実行、exit 0 検証までの一連の手順。
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <figure class="media-frame">
+            <img
+              src="../assets/media/locale-qa-workflow.svg"
+              alt="Locale QA の 6 ステップ検証ワークフロー図"
+              loading="lazy"
+            />
+            <figcaption>開発者・エージェント・CI で共有する 6 ステップの閉ループ検証。</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- SECTION 7: CHECKS -->
+      <section class="section" id="checks">
+        <div class="container">
+          <div class="section-heading">
+            <h2>チェックモジュールを選ぶ。</h2>
+            <p>
+              設定不要の URL 検査から始め、必要に応じて IME やシナリオ設定を追加できます。<code>--checks all</code>
+              で設定済みモジュールを 1 つのレポートに統合できます。
+            </p>
+          </div>
+          <div class="workflows">
+            <div>
+              <h3>レイアウト・フォント・翻訳整合性</h3>
+              <p>
+                <code>--url</code> のみではみ出し、省略切り詰め、要素重なり、<code>&lt;html lang&gt;</code>、CJK
+                明朝体フォールバック、翻訳キー露出、未展開プレースホルダー、文字化け、RTL 方向、観察中の未処理
+                JS 例外を検査。
+              </p>
+              <code>npm run qa -- --url … --pseudo-loc</code>
+            </div>
+            <div>
+              <h3>IME と変換処理</h3>
+              <p>
+                JS/TS/JSX/TSX の静的 AST 解析と合成 IME シナリオで、変換中の Enter
+                誤送信、Escape ダイアログ閉鎖、下書き書き換え、フォーカス喪失を検出。
+              </p>
+              <code>npm run qa -- --checks ime --ime-config …</code>
+            </div>
+            <div>
+              <h3>データ・Unicode・フロー・A11y</h3>
+              <p>
+                ロケール数値や DST 切替、<code>api_readback</code>、書記素上限、言語切替時の下書き保持、国別必須欄、CDP
+                計算済みアクセシビリティを検証。
+              </p>
+              <code>npm run qa -- --checks all --scenario-config …</code>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 8: FAQ -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-heading">
+            <h2>よくある質問</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Locale QA はソースコードを自動で修正しますか？</summary>
+              <p>
+                いいえ。Locale QA は構造化された証拠の報告と同一条件での再検証に徹します。コードや文言の修正は開発者またはコーディングエージェントが行います。
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>
+                なぜ npm パッケージ名・CLI 名・スキル ID が <code>locale-layout-qa</code> なのですか？
+              </summary>
+              <p>
+                製品名は <strong>Locale QA</strong> ですが、既存のインストールや自動化スクリプトとの互換性を保つためパッケージ名とコマンド名を維持しています。
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>終了コード 0 ならすべて検証済みと言えますか？</summary>
+              <p>
+                いいえ。終了コード <code>0</code> は設定した判定条件を通過したことを意味します。必ず
+                <code>localeCoverage</code>・<code>ime.coverage</code>・<code>scenarios.coverage</code>
+                を確認するか、<code>--require-coverage</code> で必須モジュールを強制してください。
+              </p>
+            </details>
+            <details class="faq-item">
+              <summary>別リポジトリにある自分のアプリや GitHub Actions でも使えますか？</summary>
+              <p>
+                はい。アプリ側のディレクトリから
+                <code>node /path/to/locale-qa/scripts/run-qa.js --url ... --json</code>
+                を直接実行でき、ユーザー側リポジトリ向けの GitHub Actions テンプレートも
+                <code>references/examples/user-ci-locale-qa.yml</code> に用意しています。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Locale QA · 別の言語だけで起きるバグを見つける。</p>
+        <div class="footer-links">
+          <a href="https://github.com/4yuying/locale-qa">GitHub</a>
+          <a
+            href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+            >不具合事例集</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/SKILL.md"
+            >SKILL.md</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/LICENSE"
+            >MIT ライセンス</a
+          >
+          <a href="../?lang=en" lang="en" data-language="en">English</a>
+          <a href="../zh-TW/" lang="zh-TW" data-language="zh-TW">繁體中文</a>
+          <a href="../ko/" lang="ko" data-language="ko">한국어</a>
+        </div>
+      </div>
+    </footer>
+
+    <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+    <a class="back-to-top" href="#top" aria-label="ページ上部へ戻る" hidden>
+      <span aria-hidden="true">↑</span> 上部
+    </a>
+  </body>
+</html>

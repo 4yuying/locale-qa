@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 980" width="1600" height="980" role="img" aria-labelledby="sc-title sc-desc">
+  <title id="sc-title">Locale QA Capabilities and Verification Scope</title>
+  <desc id="sc-desc">Three-column matrix separating direct read-only page checks, configured scenario checks, and checks that still require manual or external verification.</desc>
+  <defs>
+    <radialGradient id="bgGrad2" cx="85%" cy="10%" r="90%">
+      <stop offset="0%" stop-color="#152340"/>
+      <stop offset="55%" stop-color="#0B1120"/>
+      <stop offset="100%" stop-color="#070B14"/>
+    </radialGradient>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang TC", "Hiragino Sans", "Segoe UI", sans-serif; }
+      .mono { font-family: "SF Mono", Menlo, ui-monospace, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" fill="url(#bgGrad2)"/>
+  <rect x="28" y="28" width="1544" height="924" rx="24" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <g transform="translate(72, 68)">
+    <rect x="0" y="0" width="146" height="34" rx="17" fill="#13223E" stroke="#3B82F6" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="20" cy="17" r="5" fill="#4ADE80"/>
+    <text x="34" y="22" class="sans" font-size="14" font-weight="700" fill="#E2E8F0">Locale QA</text>
+    <text x="164" y="22" class="mono" font-size="13" font-weight="600" fill="#94A3B8" letter-spacing="1.4">CAPABILITIES &amp; VERIFICATION BOUNDARY</text>
+
+    <text x="0" y="80" class="sans" font-size="38" font-weight="800" fill="#F8FAFC" letter-spacing="-0.8">What runs out of the box vs. with scenarios vs. manually</text>
+    <text x="0" y="112" class="sans" font-size="18" fill="#94A3B8">Clear separation between read-only Chromium probes, configured user-flow scenarios, and OS-level checks that remain manual.</text>
+  </g>
+
+  <!-- Column 1: Direct Page Checks -->
+  <g transform="translate(72, 220)">
+    <rect width="464" height="636" rx="20" fill="#0F1B30" stroke="#3B82F6" stroke-opacity="0.5" stroke-width="1.6"/>
+    <rect x="24" y="24" width="194" height="28" rx="14" fill="rgba(59,130,246,0.2)" stroke="rgba(96,165,250,0.5)" stroke-width="1"/>
+    <text x="121" y="42" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#93C5FD">DIRECT PAGE CHECKS</text>
+    <text x="234" y="42" class="mono" font-size="12" font-weight="600" fill="#86EFAC">READY NOW</text>
+
+    <text x="24" y="84" class="sans" font-size="25" font-weight="800" fill="#F8FAFC">Pass a URL only</text>
+    <text x="24" y="110" class="sans" font-size="14.2" fill="#94A3B8">Read-only Chromium + CDP probes. No scenario JSON needed.</text>
+
+    <rect x="24" y="128" width="416" height="40" rx="8" fill="#070B14" stroke="rgba(96,165,250,0.28)"/>
+    <text x="38" y="153" class="mono" font-size="13" fill="#93C5FD">npm run qa -- --url &lt;URL&gt; --viewports ...</text>
+
+    <!-- Card 1.1 -->
+    <g transform="translate(24, 186)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Layout &amp; Geometry</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Detects ellipsis truncation, horizontal/vertical overflow,</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">parent escape, and sibling AABB collisions.</text>
+    </g>
+
+    <!-- Card 1.2 -->
+    <g transform="translate(24, 296)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">CDP Font Forensics</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Checks &lt;html lang&gt;, unintended legacy CJK serif</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">fallback (PMingLiU / SimSun), and missing glyphs.</text>
+    </g>
+
+    <!-- Card 1.3 -->
+    <g transform="translate(24, 406)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Translation &amp; RTL Integrity</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Flags leaked i18n keys, unresolved placeholders,</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">encoding corruption, and missing dir="rtl".</text>
+    </g>
+
+    <!-- Card 1.4 -->
+    <g transform="translate(24, 516)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Matrix &amp; +35% Pseudo-Localization</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Audits locale × viewport grids (query/path/cookie/storage)</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">and expands copy with --pseudo-loc. Opt-in crops.</text>
+    </g>
+  </g>
+
+  <!-- Column 2: Configured Scenarios -->
+  <g transform="translate(568, 220)">
+    <rect width="464" height="636" rx="20" fill="#13192D" stroke="#A78BFA" stroke-opacity="0.5" stroke-width="1.6"/>
+    <rect x="24" y="24" width="210" height="28" rx="14" fill="rgba(167,139,250,0.18)" stroke="rgba(196,181,253,0.5)" stroke-width="1"/>
+    <text x="129" y="42" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#DDD6FE">CONFIGURED SCENARIOS</text>
+    <text x="248" y="42" class="mono" font-size="12" font-weight="600" fill="#FDE68A">CONFIG REQUIRED</text>
+
+    <text x="24" y="84" class="sans" font-size="25" font-weight="800" fill="#F8FAFC">Supply selectors &amp; rules</text>
+    <text x="24" y="110" class="sans" font-size="15" fill="#94A3B8">Exercises forms, storage, and flows in a test environment.</text>
+
+    <rect x="24" y="128" width="416" height="40" rx="8" fill="#070B14" stroke="rgba(196,181,253,0.28)"/>
+    <text x="38" y="153" class="mono" font-size="12.5" fill="#DDD6FE">--ime-config &lt;JSON&gt; · --scenario-config &lt;JSON&gt;</text>
+
+    <!-- Card 2.1 -->
+    <g transform="translate(24, 186)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">IME Doctor (--checks ime)</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Static JS/TS/JSX/TSX scan + synthetic IME scenarios</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">(Enter send, Escape dismiss, draft rewrite during compose).</text>
+    </g>
+
+    <!-- Card 2.2 -->
+    <g transform="translate(24, 296)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Data Doctor (--checks data)</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Verifies canonical decimals, localized money, percentages,</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">units, leap dates, time zones, and DST gap/fold policies.</text>
+    </g>
+
+    <!-- Card 2.3 -->
+    <g transform="translate(24, 406)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Unicode &amp; Forms (--checks unicode)</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#CBD5E1">Checks API read-back vs request payload, grapheme limits,</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#CBD5E1">NFC/NFD search &amp; dedup, mononyms, phone/address rules.</text>
+    </g>
+
+    <!-- Card 2.4 -->
+    <g transform="translate(24, 516)">
+      <rect width="416" height="96" rx="12" fill="rgba(30,41,59,0.58)" stroke="rgba(148,163,184,0.18)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Journeys &amp; A11y (--checks journey,a11y)</text>
+      <text x="16" y="52" class="sans" font-size="13.8" fill="#CBD5E1">Cart/draft persistence across language switches, country</text>
+      <text x="16" y="72" class="sans" font-size="13.8" fill="#CBD5E1">required fields, iframe sync, computed A11y tree &amp; focus.</text>
+    </g>
+  </g>
+
+  <!-- Column 3: Manual & External Verification -->
+  <g transform="translate(1064, 220)">
+    <rect width="464" height="636" rx="20" fill="#1C1917" stroke="#FBBF24" stroke-opacity="0.5" stroke-width="1.6"/>
+    <rect x="24" y="24" width="218" height="28" rx="14" fill="rgba(245,158,11,0.18)" stroke="rgba(251,191,36,0.55)" stroke-width="1"/>
+    <text x="133" y="42" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#FDE68A">MANUAL VERIFICATION</text>
+    <text x="256" y="42" class="mono" font-size="12" font-weight="600" fill="#FCA5A5">NOT AUTOMATED</text>
+
+    <text x="24" y="84" class="sans" font-size="25" font-weight="800" fill="#F8FAFC">Still verify with humans</text>
+    <text x="24" y="110" class="sans" font-size="15" fill="#D6D3D1">Reports explicitly mark these as unavailable or follow-up.</text>
+
+    <rect x="24" y="128" width="416" height="40" rx="8" fill="#0C0A09" stroke="rgba(251,191,36,0.3)"/>
+    <text x="38" y="153" class="mono" font-size="12.5" fill="#FDE68A">Automated browser engine: Chromium only</text>
+
+    <!-- Card 3.1 -->
+    <g transform="translate(24, 186)">
+      <rect width="416" height="96" rx="12" fill="rgba(41,37,36,0.72)" stroke="rgba(251,191,36,0.22)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Native OS Input Methods</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#E7E5E4">Real OS candidate windows and browser-specific IME</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#E7E5E4">event ordering (macOS / Windows / Linux / mobile).</text>
+    </g>
+
+    <!-- Card 3.2 -->
+    <g transform="translate(24, 296)">
+      <rect width="416" height="96" rx="12" fill="rgba(41,37,36,0.72)" stroke="rgba(251,191,36,0.22)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Screen Reader Announcements</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#E7E5E4">CDP checks Chromium's computed tree; spoken output</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#E7E5E4">still needs VoiceOver, NVDA, or JAWS testing.</text>
+    </g>
+
+    <!-- Card 3.3 -->
+    <g transform="translate(24, 406)">
+      <rect width="416" height="96" rx="12" fill="rgba(41,37,36,0.72)" stroke="rgba(251,191,36,0.22)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">Non-Chromium Browsers</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#E7E5E4">Safari (WebKit) and Firefox (Gecko) font shaping,</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#E7E5E4">IME timing, and layout quirks require separate checks.</text>
+    </g>
+
+    <!-- Card 3.4 -->
+    <g transform="translate(24, 516)">
+      <rect width="416" height="96" rx="12" fill="rgba(41,37,36,0.72)" stroke="rgba(251,191,36,0.22)"/>
+      <text x="16" y="28" class="sans" font-size="16" font-weight="700" fill="#F8FAFC">External Services &amp; Delivery</text>
+      <text x="16" y="52" class="sans" font-size="14" fill="#E7E5E4">Live phone reachability, real postal delivery, third-party</text>
+      <text x="16" y="72" class="sans" font-size="14" fill="#E7E5E4">widgets, and editorial translation quality.</text>
+    </g>
+  </g>
+
+  <!-- Bottom Notice Banner -->
+  <g transform="translate(72, 880)">
+    <rect width="1456" height="52" rx="12" fill="#0F172A" stroke="rgba(148,163,184,0.25)"/>
+    <rect x="16" y="13" width="108" height="26" rx="13" fill="rgba(59,130,246,0.18)" stroke="rgba(96,165,250,0.45)"/>
+    <text x="70" y="30" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#93C5FD">COVERAGE NOTE</text>
+    <text x="142" y="31" class="sans" font-size="15" font-weight="500" fill="#CBD5E1">Passing with exit 0 means no configured gate failed — it does not prove unconfigured scenarios or native OS behavior were verified. Always check report coverage.</text>
+  </g>
+</svg>

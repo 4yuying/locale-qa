@@ -1,0 +1,133 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/zh-TW/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "zh-TW"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/zh-TW/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "TW"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        },
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "(en|zh-TW|ja|ko)"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ja/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "ja"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ja/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "JP"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        },
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "(en|zh-TW|ja|ko)"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ko/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "ko"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "destination": "/ko/",
+      "permanent": false,
+      "has": [
+        {
+          "type": "header",
+          "key": "x-vercel-ip-country",
+          "value": "KR"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "lang",
+          "value": "en"
+        },
+        {
+          "type": "cookie",
+          "key": "locale_qa_language",
+          "value": "(en|zh-TW|ja|ko)"
+        }
+      ]
+    }
+  ]
+}

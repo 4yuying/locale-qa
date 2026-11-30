@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <style>
+    .bg { fill: #20252b; }
+    .ring { stroke: #f4f6f8; }
+    .accent { stroke: #89b4fa; fill: #89b4fa; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #181825; }
+      .ring { stroke: #cdd6f4; }
+      .accent { stroke: #89b4fa; fill: #89b4fa; }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="14" />
+  <circle class="ring" cx="28" cy="30" r="14" fill="none" stroke-width="3.2" />
+  <ellipse class="ring" cx="28" cy="30" rx="6.5" ry="14" fill="none" stroke-width="2.4" />
+  <line class="ring" x1="14" y1="30" x2="42" y2="30" stroke-width="2.4" />
+  <path class="accent" d="M39 41 L51 53" fill="none" stroke-width="4" stroke-linecap="round" />
+  <rect class="accent" x="42" y="13" width="11" height="11" rx="2.5" fill="none" stroke-width="2.5" />
+</svg>

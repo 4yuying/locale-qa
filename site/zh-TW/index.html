@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="zh-TW">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Locale QA：抓出只在其他語言才會出現的 Bug</title>
+    <meta
+      name="description"
+      content="抓出只在其他語言才會出現的 Bug。給開發者與 Coding Agent 的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。"
+    />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem("locale-qa-theme");
+        } catch {}
+        if (theme !== "light" && theme !== "dark")
+          theme = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === "dark" ? "#1e1e2e" : "#ffffff";
+      })();
+    </script>
+    <script defer src="../assets/theme.js"></script>
+    <link rel="stylesheet" href="../assets/styles.css" />
+    <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+    <script type="application/json" id="website-messages">
+      {
+        "Switch to light mode": "切換為淺色模式",
+        "Switch to dark mode": "切換為深色模式",
+        "Copied": "已複製",
+        "Selected": "已選取",
+        "Code copied to clipboard.": "已複製程式碼到剪貼簿。",
+        "Code selected. Use your keyboard to copy it.": "已選取程式碼，請使用鍵盤複製。",
+        "Showing {count} of 22 paired cases": "顯示 {count} / 22 組對照案例",
+        "auto (min 140px)": "自動寬度（最小 140px）",
+        "Fix: replace fixed width with min-width and allow wrapping.": "建議修正：以 min-width 取代固定寬度並允許換行。",
+        "Verified: label fits cleanly without ellipsis clipping.": "驗證通過：文字完整顯示，沒有省略號截斷。",
+        "English fits inside 140px. Switch to German (DE) or Pseudo (+35%) to expose the fixed-width bug.": "英文剛好塞進 140px。請切換成德文（DE）或偽本地化（+35%）來重現固定寬度截斷問題。",
+        "Step 0 · Input payload ready": "步驟 0 · 準備送出測試字串",
+        "Press 1. Send POST to submit the payload to the local API.": "請按下「1. 送出 POST」將資料傳送至本機 API。",
+        "Waiting for submission. HTTP 200 alone will not verify persistence.": "等待送出中。單靠 HTTP 200 無法證明資料正確保存。",
+        "request_payload was accepted. Now press 2. Read back to inspect persisted storage.": "伺服器已回傳 HTTP 200。請接著按下「2. 讀回驗證」檢查實際保存結果。",
+        "Outgoing payload succeeded, but persisted bytes have not been checked via api_readback yet.": "送出請求成功，但尚未透過 api_readback 確認保存後的內容。",
+        "HTTP 200 returned on save, yet api_readback dropped supplementary Han U+20BB7 (𠮷) and ZWJ emoji modifiers (👩🏽‍💻).": "儲存雖回傳 HTTP 200，但 api_readback 讀回時遺失補充平面漢字（𠮷）與複合 emoji 修飾序列（👩🏽‍💻）。",
+        "api_readback matches the submitted UTF-8 string across supplementary Han, ZWJ emoji, and accented Latin.": "api_readback 與原始 UTF-8 字串完全一致，補充平面漢字、複合 emoji 與重音拉丁字元均無損保存。",
+        "UTF-16 slice(.slice(0, 10)) split a surrogate pair in half and produced a replacement character (U+FFFD).": "以 UTF-16 slice 截斷時切開代理對，產生替代亂碼字元（U+FFFD）。",
+        "Intl.Segmenter grapheme truncation kept whole connected emoji intact with zero orphaned surrogates.": "以 Intl.Segmenter 依 grapheme 邊界截斷，完整保留複合 emoji，無斷裂字元。",
+        "Decomposed combining mark (e + U+0301) bypassed NFC normalization, breaking canonical search and deduplication.": "未正規化的組合字元（NFD）直接寫入儲存層，導致 NFC 等價搜尋與去重失敗。",
+        "Server normalized to declared NFC form before persistence; canonical read-back matches expected code points.": "伺服器於寫入前正規化為宣告的 NFC 形式，讀回結果與預期碼點完全相符。"
+      }
+    </script>
+    <script defer src="../assets/main.js"></script>
+    <script type="module" src="../assets/home.js"></script>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Locale QA" />
+    <meta property="og:title" content="Locale QA：抓出只在其他語言才會出現的 Bug" />
+    <meta property="og:description" content="給開發者與 Coding Agent 的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。" />
+    <meta property="og:url" content="https://locale-qa.4yuying.tech/zh-TW/" />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:image" content="https://locale-qa.4yuying.tech/assets/media/locale-qa-cover.png" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="810" />
+    <meta property="og:image:alt" content="Locale QA 封面，展示版面缺陷與驗證通過的修正" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body class="home-page" id="top">
+    <a class="skip-link" href="#main">跳至主要內容</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="./" aria-label="Locale QA 首頁">
+          <span class="brand-name">Locale QA</span>
+          <span class="brand-caption">抓出只在其他語言才會出現的 Bug。</span>
+        </a>
+        <nav class="navigation" aria-label="主要導覽">
+          <a href="#setup" class="nav-start">快速開始</a>
+          <a href="#layout-example">互動範例</a>
+          <a href="#casebook">案例庫</a>
+          <a href="#scope">驗證邊界</a>
+          <a href="#videos">影片教學</a>
+        </nav>
+        <div class="header-social">
+          <details class="language-picker">
+            <summary>
+              <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="flex: none">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="4" ry="9" />
+                <path d="M3 12h18" />
+              </svg> <span>繁體中文</span>
+            </summary>
+            <nav aria-label="切換語言">
+              <a href="../?lang=en" lang="en" dir="ltr" data-language="en">English</a>
+              <a
+                href="./"
+                lang="zh-TW"
+                dir="ltr"
+                data-language="zh-TW"
+                aria-current="true"
+                >繁體中文</a
+              >
+              <a href="../ja/" lang="ja" dir="ltr" data-language="ja">日本語</a>
+              <a href="../ko/" lang="ko" dir="ltr" data-language="ko">한국어</a>
+            </nav>
+          </details>
+          <button
+            class="theme-toggle"
+            type="button"
+            data-theme-toggle
+            aria-label="切換佈景主題"
+            hidden
+          >
+            <svg
+              class="theme-moon"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M20.9 13a9 9 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z" />
+            </svg>
+            <svg
+              class="theme-sun"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+              />
+            </svg>
+          </button>
+          <a
+            class="nav-github"
+            href="https://github.com/4yuying/locale-qa"
+            aria-label="前往 Locale QA GitHub 專案"
+            title="Locale QA GitHub"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="container hero home-hero" id="setup">
+        <div class="home-start-grid">
+          <div>
+            <p class="eyebrow">本機 CLI · Playwright · Chromium · CDP</p>
+            <h1>抓出只在其他語言<br />才會出現的 Bug。</h1>
+            <p class="lede">
+              為開發者與 Coding Agent 打造的多語網站測試工具，提供可重現的證據來定位失敗並驗證修復。
+            </p>
+            <div class="actions">
+              <a class="button" href="#layout-example">試玩互動示範</a>
+              <a class="button secondary" href="#install">安裝 Locale QA</a>
+            </div>
+          </div>
+
+          <div class="home-setup" id="install">
+            <div class="home-setup-agent">
+              <h2>安裝並完成第一次測試</h2>
+              <p>將這段提示詞貼給你的 Coding Agent：</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >你的 Coding Agent
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="home-install-prompt"
+                    aria-label="複製 Locale QA 設定提示詞"
+                  >
+                    複製
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="home-install-prompt"
+                    >請先 clone
+                    <span translate="no"
+                      >https://github.com/4yuying/locale-qa.git</span
+                    >
+                    並進入 <span translate="no">locale-qa</span>，閱讀
+                    <span translate="no">locale-qa/SKILL.md</span>，執行
+                    <span translate="no"
+                      >npm ci &amp;&amp; npx playwright install chromium</span
+                    >，以 <span translate="no">npm run serve:demo</span>
+                    啟動示範伺服器，先對 <span translate="no">broken.html</span>
+                    執行檢查（搭配 <span translate="no">--crop-dir qa-shots</span>，預期結束碼 1），再確認
+                    <span translate="no">fixed.html</span> 以結束碼 0 通過。</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+
+            <details class="home-setup-command" open>
+              <summary>終端機 1 — 取得專案、安裝並啟動示範伺服器：</summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>終端機 1 · 保持這個伺服器持續執行</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="setup-command"
+                    aria-label="複製終端機 1 安裝指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <pre><code id="setup-command">git clone https://github.com/4yuying/locale-qa.git
+cd locale-qa
+npm ci
+npx playwright install chromium
+npm run serve:demo</code></pre>
+              </div>
+              <p class="caption">
+                需要 Node.js 22 以上與 <code>git</code>。請保持終端機 1 開著（Linux／CI 請使用
+                <code>npx playwright install --with-deps chromium</code> 並安裝
+                <code>fonts-noto-cjk</code>）。套件與 CLI／skill 名稱保留為
+                <code>locale-layout-qa</code>。
+              </p>
+            </details>
+
+            <details class="home-install-options" open>
+              <summary>終端機 2 — 執行故障示範、修復示範與檢查自己的網站：</summary>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>終端機 2 · 在 locale-qa/ 目錄另開一個終端機</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="first-audit-command"
+                    aria-label="複製終端機 2 首次檢查指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <pre><code id="first-audit-command"># 1. 故障示範（預期失敗、exit 1，代表成功抓到示範問題）
+npm run qa -- --url http://127.0.0.1:4173/broken.html \
+  --viewports 1280x800 --crop-dir qa-shots --out qa-report.json
+
+# 2. 修復示範（預期通過、exit 0）
+npm run qa -- --url http://127.0.0.1:4173/fixed.html \
+  --viewports 1280x800 --out qa-report-fixed.json</code></pre>
+              </div>
+              <ol class="setup-steps-note">
+                <li>
+                  <strong>故障示範預期回傳 <code>exit 1</code>：</strong>代表安裝正常並成功抓出缺陷，報告與裁切圖存於
+                  <code>qa-report.json</code> 與 <code>qa-shots/</code>。
+                </li>
+                <li>
+                  <strong>修復示範預期回傳 <code>exit 0</code>：</strong>確認修正後在相同條件下通過。
+                </li>
+                <li>
+                  <strong>接著測試自己的 app：</strong>在自己的專案目錄執行
+                  <code
+                    >node /path/to/locale-qa/scripts/run-qa.js --url
+                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                  >。
+                </li>
+              </ol>
+              <nav class="home-install-resources" aria-label="快速跳轉">
+                <span>快速跳轉：</span>
+                <a href="#layout-example">互動版面實驗室</a>
+                <a href="#unicode-example">Unicode 讀回模擬</a>
+                <a href="#casebook">22 組案例庫</a>
+                <a href="#scope">驗證邊界</a>
+              </nav>
+            </details>
+
+            <p class="home-expert-shortcut">
+              想先看 42 秒產品介紹或 2 分半新手教學影片？
+              <a href="#videos">觀看繁中字幕影片 ↓</a>
+            </p>
+          </div>
+        </div>
+
+        <div class="home-reading-links">
+          <div>
+            <a class="text-link" href="#layout-example">直接 URL 檢查 →</a>
+            <p>
+              免設定即可檢查翻譯後的版面、CJK 字型、RTL 與文字完整性，或在下方直接操作互動示範。
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#casebook">設定 IME／情境檢查 →</a>
+            <p>
+              驗證合成 IME 輸入法、儲存數值精度、Unicode 讀回、語言切換流程與計算無障礙樹。
+            </p>
+          </div>
+          <div>
+            <a class="text-link" href="#scope">Agent 與 CI 整合 →</a>
+            <p>
+              純 JSON 報告、明確覆蓋率、未捕捉 JS 頁面例外偵測與固定 0／1／2 結束碼門檻。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- STICKY / RAIL NAV -->
+      <details class="home-page-nav" data-home-nav>
+        <summary class="container">
+          <span>本頁目錄</span>
+          <span
+            class="home-nav-current"
+            data-home-nav-current
+            aria-hidden="true"
+            >開始設定</span
+          >
+          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="m2 4 4 4 4-4" fill="none" stroke="currentColor" />
+          </svg>
+        </summary>
+        <nav class="home-nav-links" aria-label="本頁目錄">
+          <div class="container">
+            <p class="home-nav-title">本頁目錄</p>
+            <ul>
+              <li><a href="#setup" aria-current="location">開始設定</a></li>
+              <li><a href="#how-it-works">運作方式</a></li>
+              <li><a href="#layout-example">版面溢出範例</a></li>
+              <li><a href="#unicode-example">Unicode 讀回範例</a></li>
+              <li><a href="#casebook">22 組案例庫</a></li>
+              <li><a href="#scope">驗證邊界</a></li>
+              <li><a href="#first-check">影片與示範</a></li>
+              <li><a href="#checks">選擇檢查模組</a></li>
+              <li><a href="#faq">常見問題</a></li>
+            </ul>
+          </div>
+        </nav>
+      </details>
+
+      <!-- SECTION 1: HOW IT WORKS -->
+      <section class="section" id="how-it-works">
+        <div class="container">
+          <div class="section-heading">
+            <h2>運作方式</h2>
+          </div>
+          <p class="lede">
+            多語系缺陷很少只出現在單一面向。Locale QA 將版面幾何、CDP 字型、合成 IME
+            事件、API 讀回與無障礙屬性整合成同一份可重現的 JSON 報告，讓開發者或 Coding
+            Agent 根據證據修正並重跑確認。
+          </p>
+          <ol class="home-workflow">
+            <li>
+              <h3>指定網址或情境設定</h3>
+              <p>
+                僅傳入 <code>--url</code> 即可執行唯讀頁面檢查，或加上
+                <code>--scenario-config</code> 與 <code>--ime-config</code>
+                驗證互動流程。
+              </p>
+            </li>
+            <li>
+              <h3>檢視結構化證據</h3>
+              <p>
+                直接取得規則代碼、選擇器、像素預算（<code>pixelBudget</code>）、元素裁切圖與
+                <code>api_readback</code> 差異，不必人工逐頁目測。
+              </p>
+            </li>
+            <li>
+              <h3>修正後以相同條件重跑</h3>
+              <p>
+                Locale QA 不會自動修改原始碼。由開發者或 Coding Agent
+                套用修補後，於相同 viewport 與語系重跑確認結束碼 0。
+              </p>
+            </li>
+          </ol>
+
+          <details class="home-evidence-details" open>
+            <summary>檢視 broken.html 的完整調查流程</summary>
+            <p class="comparison-question">
+              為什麼 <code>broken.html</code> 在 1280×800 下回報
+              <strong>7 項嚴重問題</strong>並以<strong>結束碼 1</strong> 退出？
+            </p>
+            <figure class="home-role-comparison">
+              <div
+                class="manual-investigation step-comparison"
+                data-step-comparison
+              >
+                <h3 class="comparison-label">逐步閱讀證據</h3>
+                <div
+                  class="step-selector"
+                  role="group"
+                  aria-label="切換 Locale QA 報告檢視步驟"
+                >
+                  <button
+                    type="button"
+                    data-select-step="1"
+                    aria-pressed="true"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>01</span> 像素預算
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="2"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>02</span> 字型與 RTL
+                  </button>
+                  <button
+                    type="button"
+                    data-select-step="3"
+                    aria-pressed="false"
+                    aria-controls="report-excerpt report-reasoning"
+                  >
+                    <span>03</span> 門檻與重跑
+                  </button>
+                </div>
+                <div class="expert-analysis-grid">
+                  <div class="code-block expert-assembly">
+                    <div class="code-header">
+                      <span>qa-report.json · 關鍵發現摘錄</span>
+                    </div>
+                    <pre><code id="report-excerpt"><span class="code-step is-active" data-step="1">{
+  "id": "LLQA-001",
+  "code": "TEXT_TRUNCATED",
+  "severity": "critical",
+  "selector": "button.btn-de",
+  "pixelBudget": {
+    "containerWidthPx": 140,
+    "contentWidthPx": 248,
+    "excessPx": 108
+  }
+}</span>
+<span class="code-step" data-step="2">{
+  "code": "CJK_SERIF_FALLBACK",
+  "selector": "p.cjk-block",
+  "observedFont": "PMingLiU"
+},
+{
+  "code": "MISSING_RTL_DIRECTION",
+  "selector": "div.ar-block",
+  "expected": "dir=rtl"
+}</span>
+<span class="code-step" data-step="3">{
+  "gate": {
+    "exitCode": 1,
+    "reason": "severity_threshold_exceeded"
+  },
+  "summary": {
+    "criticalCount": 7,
+    "warningCount": 0,
+    "cropsSaved": 6
+  }
+}</span></code></pre>
+                  </div>
+                  <aside class="expert-reasoning" aria-label="缺陷重點說明">
+                    <div
+                      id="report-reasoning"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      <div class="expert-thought" data-step-note="1">
+                        <p class="thought-label">01 · 按鈕為何被截斷？</p>
+                        <p>
+                          <code>button.btn-de</code> 設定固定
+                          <strong>width: 140px</strong> 與不換行，但德文字串需要
+                          <strong>248px</strong>，導致 108px 被省略號裁切。
+                        </p>
+                        <p class="expert-task">
+                          同時於 <code>qa-shots/</code> 存下含 24px 外框的裁切圖。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>容器寬度</dt>
+                            <dd>140px</dd>
+                          </div>
+                          <div>
+                            <dt>超出量</dt>
+                            <dd>+108px</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="2" hidden>
+                        <p class="thought-label">02 · 同頁還有哪些問題？</p>
+                        <p>
+                          CDP 字型檢查抓到繁體中文退回舊式細明體（<strong>PMingLiU</strong>），同時偵測到標籤重疊、未替換插值、翻譯鍵外洩，以及阿拉伯文缺少
+                          <code>dir="rtl"</code>。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>缺少 lang</dt>
+                            <dd>&lt;html&gt;</dd>
+                          </div>
+                          <div>
+                            <dt>阿拉伯文方向</dt>
+                            <dd>缺少 rtl</dd>
+                          </div>
+                        </dl>
+                      </div>
+                      <div class="expert-thought" data-step-note="3" hidden>
+                        <p class="thought-label">03 · 如何確認修復完成？</p>
+                        <p>
+                          以相同指令重跑 <code>fixed.html</code>，同時核對
+                          <strong>gate.exitCode === 0</strong> 與
+                          <strong>coverage</strong>，確認每個探針都確實執行。
+                        </p>
+                        <dl class="expert-facts">
+                          <div>
+                            <dt>broken.html</dt>
+                            <dd>7 critical · exit 1</dd>
+                          </div>
+                          <div>
+                            <dt>fixed.html</dt>
+                            <dd>0 critical · exit 0</dd>
+                          </div>
+                        </dl>
+                      </div>
+                    </div>
+                    <img
+                      class="expert-illustration"
+                      src="../assets/figures/qa-inspector.svg"
+                      alt="140px 按鈕容器溢出 108px 的像素幾何示意圖"
+                      loading="lazy"
+                      width="180"
+                      height="124"
+                    />
+                    <p class="expert-caption">由 Playwright 與 CDP 直接量測</p>
+                  </aside>
+                </div>
+                <p class="manual-work-summary">
+                  <strong>每筆問題都附帶選擇器、像素預算或證據來源</strong>，而非模糊的整頁截圖。
+                </p>
+              </div>
+
+              <div class="agent-investigation">
+                <p class="comparison-label">交給 Coding Agent 調查與驗證</p>
+                <div class="agent-terminal">
+                  <div class="terminal-header">
+                    <span class="terminal-title">
+                      <span class="terminal-dots" aria-hidden="true"
+                        ><i></i><i></i><i></i></span
+                      >範例提示詞 · 版面閉環修復
+                    </span>
+                    <button
+                      class="copy-button"
+                      type="button"
+                      data-copy="home-analysis-prompt"
+                      aria-label="複製版面修復提示詞"
+                    >
+                      複製
+                    </button>
+                  </div>
+                  <p class="terminal-prompt">
+                    <span class="prompt-symbol" aria-hidden="true">›</span
+                    ><span id="home-analysis-prompt"
+                      >請以 Locale QA 搭配 <span translate="no">--json</span> 檢查
+                      <span translate="no"
+                        >http://127.0.0.1:4173/broken.html</span
+                      >（1280x800），修正所有嚴重版面、字型、插值與 RTL
+                      問題後，在相同 viewport 下重跑驗證直到結束碼 0。</span
+                    ><span class="terminal-cursor" aria-hidden="true"></span>
+                  </p>
+                  <div class="agent-reply">
+                    <p class="reply-label">範例結果 · 重跑驗證通過</p>
+                    <p>
+                      將固定 <code>width: 140px</code> 改為
+                      <code>min-width</code> 並允許換行、修復現代無襯線 CJK
+                      字型堆疊、補上 <code>dir="rtl"</code> 並修正外洩翻譯鍵。
+                    </p>
+                    <div class="agent-percent-rule">
+                      <code>broken.html → 7 critical (exit 1)</code
+                      ><span aria-hidden="true">↓</span
+                      ><strong>fixed.html → 0 critical (exit 0)</strong>
+                    </div>
+                  </div>
+                </div>
+                <dl class="agent-evidence-roles">
+                  <div>
+                    <dt>Locale QA 負責</dt>
+                    <dd>
+                      輸出可重現的 JSON 證據、像素預算、CDP 字型觀察、元素裁切圖與結束碼門檻。
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>開發者或 Agent 負責</dt>
+                    <dd>
+                      修改原始碼與翻譯文案，並以相同條件重跑檢查證明缺陷已消除。
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <figcaption>
+                摘自內建示範 <code>demo/broken.html</code> 與
+                <code>demo/fixed.html</code> 於 1280×800 的真實執行輸出。
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 2: EXAMPLE 01 - LIVE OVERFLOW LAB -->
+      <section class="section" id="layout-example">
+        <div class="container">
+          <p class="home-examples-intro">
+            直接在瀏覽器裡操作兩個真實缺陷場景：翻譯後的按鈕截斷，以及回傳 HTTP 200
+            卻遺失字元的 Unicode 讀回問題。
+          </p>
+          <div class="section-heading">
+            <p class="eyebrow">範例 01 · 版面溢出與翻譯完整性</p>
+            <h2>為什麼德文按鈕會被截斷？</h2>
+          </div>
+          <p class="lede">
+            在英文介面看起來正常的固定寬度按鈕，翻譯成德文或經過偽本地化膨脹後常增加
+            30%–75% 長度。直接在下方量測真實瀏覽器 DOM 幾何，並檢視
+            <code>broken.html</code> 的實際裁切圖。
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. 執行直接網址檢查</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >終端機 · 唯讀頁面檢查
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="layout-cli-cmd"
+                    aria-label="複製版面檢查指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="layout-cli-cmd"
+                    >npm run qa -- --url http://127.0.0.1:4173/broken.html
+                    --viewports 1280x800 --crop-dir qa-shots --out
+                    qa-report.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. 判讀像素預算</h3>
+              <p>
+                <code>demo/broken.html</code> 中的 <code>button.btn-de</code>
+                寫死了 <code>width: 140px</code> 與省略號裁切。英文可完整放入，德文卻需要
+                <code>248px</code>（超出 <code>108px</code>）。即使尚未完成翻譯，加上
+                <code>--pseudo-loc</code> 也能提前找出相同缺陷。
+              </p>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. 操作即時溢出量測工具</h3>
+              <p>
+                預設英文可放入 140px。點擊<strong>德文（DE）</strong>或<strong>偽本地化（+35%）</strong>即可觸發真實瀏覽器
+                <code>scrollWidth &gt; clientWidth</code> 截斷，再切換至<strong>修復後 CSS</strong>確認通過。
+              </p>
+
+              <figure class="interactive-lab" data-overflow-lab>
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="選擇測試語系"
+                >
+                  <button
+                    type="button"
+                    data-lab-locale="en"
+                    aria-pressed="true"
+                  >
+                    英文 (EN)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="de"
+                    aria-pressed="false"
+                  >
+                    德文 (DE)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="ja"
+                    aria-pressed="false"
+                  >
+                    日文 (JA)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="ar"
+                    aria-pressed="false"
+                  >
+                    阿拉伯文 (AR · RTL)
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-locale="pseudo"
+                    aria-pressed="false"
+                  >
+                    偽本地化 (+35%)
+                  </button>
+                </div>
+
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="選擇 CSS 版面規則"
+                >
+                  <button
+                    type="button"
+                    data-lab-mode="broken"
+                    aria-pressed="true"
+                  >
+                    故障 CSS（固定寬度）
+                  </button>
+                  <button
+                    type="button"
+                    data-lab-mode="fixed"
+                    aria-pressed="false"
+                  >
+                    修復 CSS（min-width + 換行）
+                  </button>
+                </div>
+
+                <label class="lab-slider-row">
+                  <span>按鈕容器寬度</span>
+                  <output data-lab-width-out>140px</output>
+                  <input
+                    type="range"
+                    min="120"
+                    max="320"
+                    step="4"
+                    value="140"
+                    data-lab-width
+                  />
+                </label>
+
+                <div class="overflow-stage">
+                  <div class="overflow-stage-label">
+                    <span data-lab-stage-meta
+                      >button.btn-de · width: 140px;</span
+                    >
+                  </div>
+                  <div
+                    class="overflow-preview-btn mode-broken"
+                    data-overflow-preview
+                  >
+                    Manage privacy
+                  </div>
+                </div>
+
+                <div class="lab-readout state-pass" data-lab-readout role="status">
+                  正在量測即時 DOM 幾何…
+                </div>
+
+                <figcaption>
+                  即時讀取瀏覽器實際 <code>clientWidth</code> 與
+                  <code>scrollWidth</code>，與 Locale QA 透過 Playwright 執行的量測原理相同。
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>檢視真實 CSS 差異、元素裁切圖與動態展示</summary>
+
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>demo/broken.html · exit 1</span>
+                </div>
+                <pre><code>.btn-de {
+  <span class="code-key">width: 140px;</span>
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>demo/fixed.html · exit 0</span>
+                </div>
+                <pre><code>.btn-de {
+  <span class="code-key">min-width: 140px;</span>
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}</code></pre>
+              </div>
+            </div>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="Locale QA 偵測 broken.html 德文按鈕截斷並以 fixed.html 驗證通過的循環動畫"
+              >
+                <source
+                  src="../assets/media/locale-qa-layout-evidence.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                錄製自 Locale QA 對 <code>broken.html</code>（7 critical，exit 1）與
+                <code>fixed.html</code>（0 critical，exit 0）的真實檢查。
+              </figcaption>
+            </figure>
+
+            <div class="media-grid-3">
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/01-layout-defect-annotated.png"
+                  alt="demo/broken.html 標註截圖：顯示德文按鈕截斷、標籤重疊、翻譯鍵外洩、細明體回退與缺少 RTL"
+                  loading="lazy"
+                />
+                <figcaption>01 · broken.html 多項缺陷標註</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/02-evidence-report-crop-annotated.png"
+                  alt="Locale QA exit-1 證據畫面：包含 button.btn-de 24px 放大裁切圖與 pixelBudget JSON"
+                  loading="lazy"
+                />
+                <figcaption>02 · exit 1 報告與 24px 裁切圖</figcaption>
+              </figure>
+              <figure class="media-frame">
+                <img
+                  src="../assets/media/03-after-fix-verified-annotated.png"
+                  alt="修正後的 demo/fixed.html 驗證通過畫面（0 critical，exit 0）"
+                  loading="lazy"
+                />
+                <figcaption>03 · 修正後重跑驗證通過（exit 0）</figcaption>
+              </figure>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 3: EXAMPLE 02 - UNICODE ROUNDTRIP -->
+      <section class="section" id="unicode-example">
+        <div class="container">
+          <div class="section-heading">
+            <p class="eyebrow">範例 02 · 問題案例庫（raw-roundtrip）</p>
+            <h2>為什麼 API 回傳 HTTP 200，字元還是不見了？</h2>
+          </div>
+          <p class="lede">
+            送出 <code>POST</code> 收到 HTTP 200 只代表伺服器有回應，不代表補充平面漢字或複合
+            emoji 有完整寫入資料庫。Locale QA 會重新載入並以
+            <code>api_readback</code> 直接比對保存後的真實值。
+          </p>
+
+          <div class="home-example-grid">
+            <div class="home-case-story">
+              <h3>1. 執行案例庫故障與修復對照</h3>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >終端機 · Casebook 對照執行
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="casebook-cli-cmd"
+                    aria-label="複製 Casebook 指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">$</span
+                  ><span id="casebook-cli-cmd"
+                    >npm run qa -- --casebook broken --case raw-roundtrip --out
+                    qa-report-broken.json</span
+                  >
+                </p>
+              </div>
+
+              <h3>2. 比對送出內容與讀回結果</h3>
+              <p>同一套斷言會同時套用在故障版與修復版 API：</p>
+              <dl class="percent-rules">
+                <div>
+                  <dt>送出請求（request_payload）</dt>
+                  <dd>
+                    <span>前端送出完整 UTF-8 字串並收到 HTTP 200。</span>
+                    <code>POST /api/records → "𠮷野家 · 👩🏽‍💻 · Café" (200)</code>
+                  </dd>
+                </div>
+                <div>
+                  <dt>保存後讀回（api_readback）</dt>
+                  <dd>
+                    <span>故障版於讀回時遺失 4 位元組碼點。</span>
+                    <code>GET /api/records → "??野家 · 👩?? · Café" (exit 1)</code>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div class="home-case-result">
+              <h3>3. 分步模擬往返讀回</h3>
+              <p>
+                選擇情境與 API 版本，先按<strong>1. 送出 POST</strong>，再按<strong>2.
+                讀回驗證</strong>，觀察為何不能只信任 HTTP 200。
+              </p>
+
+              <figure class="interactive-lab" data-roundtrip-lab>
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="選擇 API 版本"
+                >
+                  <button
+                    type="button"
+                    data-rt-variant="broken"
+                    aria-pressed="true"
+                  >
+                    故障版 API
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-variant="fixed"
+                    aria-pressed="false"
+                  >
+                    修復版 API
+                  </button>
+                </div>
+
+                <div
+                  class="lab-controls-row"
+                  role="group"
+                  aria-label="選擇 Unicode 測試案例"
+                >
+                  <button
+                    type="button"
+                    data-rt-case="raw-roundtrip"
+                    aria-pressed="true"
+                  >
+                    raw-roundtrip
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-case="grapheme-limit"
+                    aria-pressed="false"
+                  >
+                    grapheme-limit
+                  </button>
+                  <button
+                    type="button"
+                    data-rt-case="nfc-storage"
+                    aria-pressed="false"
+                  >
+                    nfc-storage
+                  </button>
+                </div>
+
+                <div class="roundtrip-screen">
+                  <span class="rt-stage-tag" data-rt-stage-tag
+                    >步驟 0 · 準備送出測試字串</span
+                  >
+                  <div class="roundtrip-value" data-rt-value>
+                    𠮷野家 · 👩🏽‍💻 · Café
+                  </div>
+                  <div class="roundtrip-diff" data-rt-diff>
+                    請按下「1. 送出 POST」。
+                  </div>
+                </div>
+
+                <div class="lab-controls-row">
+                  <button type="button" data-rt-action="send">
+                    1. 送出 POST
+                  </button>
+                  <button type="button" data-rt-action="readback" disabled>
+                    2. 讀回驗證
+                  </button>
+                  <button
+                    type="button"
+                    class="lab-reset"
+                    data-rt-action="reset"
+                  >
+                    重設
+                  </button>
+                </div>
+
+                <div class="lab-readout" data-rt-status role="status">
+                  等待送出中。
+                </div>
+
+                <figcaption>
+                  依 Locale QA 內建 <code>raw-roundtrip</code>、
+                  <code>grapheme-limit</code> 與 <code>nfc-storage</code>
+                  案例庫斷言製作的互動示意。
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>檢視真實 JSON 報告與動態示範</summary>
+
+            <div class="code-comparison">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>qa-report-broken.json · UNICODE_TEXT_ROUNDTRIP</span>
+                </div>
+                <pre><code>{
+  "code": "UNICODE_TEXT_ROUNDTRIP",
+  "scenarioId": "raw-roundtrip-broken",
+  "step": 8,
+  "evidence": {
+    <span class="code-key">"source": "api_readback",</span>
+    <span class="code-key">"httpStatus": 200</span>
+  }
+}</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>驗證修復版</span>
+                </div>
+                <pre><code>npm run qa -- --casebook fixed \
+  --case raw-roundtrip \
+  --out qa-report-fixed.json
+
+# gate.exitCode: 0
+# scenarios.coverage.unicode: passed</code></pre>
+              </div>
+            </div>
+
+            <figure class="media-frame">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                controls
+                aria-label="raw-roundtrip Unicode 案例庫故障版與修復版對照循環動畫"
+              >
+                <source
+                  src="../assets/media/locale-qa-unicode-roundtrip.mp4"
+                  type="video/mp4"
+                />
+              </video>
+              <figcaption>
+                錄製自 <code>--casebook broken --case raw-roundtrip</code>（exit 1）對照
+                <code>--casebook fixed</code>（exit 0）。
+              </figcaption>
+            </figure>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 4: CASEBOOK -->
+      <section class="section" id="casebook">
+        <div class="container">
+          <div class="home-showcase-heading">
+            <div>
+              <h2>22 組問題案例庫。</h2>
+              <p class="lede">
+                四大情境模組皆內建獨立撰寫的 <code>broken</code> 與
+                <code>fixed</code> 測試範例，由 CLI 自動啟停本機伺服器並以相同斷言驗證。
+              </p>
+            </div>
+            <a
+              class="text-link"
+              href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+              >完整案例庫文件 →</a
+            >
+          </div>
+
+          <div class="home-case-grid">
+            <article class="home-case-card">
+              <p class="eyebrow">資料（data）· 8 組對照</p>
+              <h3>本地化金額、小數精度與日光節約切換</h3>
+              <p>
+                涵蓋法德千分位與小數點、瀏覽四捨五入欄位時保留第五位小數、單位換算、閏年
+                <code>2024-02-29</code>、加德滿都 45 分鐘偏移與紐約 DST 跳時／重疊。
+              </p>
+              <p class="case-ids">
+                localized-money · focus-blur-precision · dst-gap · dst-fold
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">Unicode（unicode）· 8 組對照</p>
+              <h3>API 讀回、Grapheme 截斷與跨國表單</h3>
+              <p>
+                驗證 4 位元組漢字與複合 emoji 讀回、字元上限避免切斷代理對、NFC
+                正規化搜尋與去重、單名（mononym）、國際電話與國家地址規則。
+              </p>
+              <p class="case-ids">
+                raw-roundtrip · grapheme-limit · nfc-storage · one-part-name
+              </p>
+            </article>
+
+            <article class="home-case-card">
+              <p class="eyebrow">流程與無障礙 · 6 組對照</p>
+              <h3>語言切換保留狀態、iframe 與計算無障礙名稱</h3>
+              <p>
+                驗證切換語言後購物車與草稿不遺失、切換國家即時更新必填欄位、嵌入式預約
+                iframe 跟隨阿拉伯文 RTL，以及 CDP 計算名稱不含物件字串外洩。
+              </p>
+              <p class="case-ids">
+                journey-cart-language · journey-embedded-language ·
+                a11y-dialog-focus-language
+              </p>
+            </article>
+          </div>
+
+          <details class="home-evidence-details">
+            <summary>瀏覽全部 22 組對照案例</summary>
+            <div
+              class="lab-controls-row"
+              data-casebook-filter
+              role="group"
+              aria-label="依模組篩選案例庫"
+            >
+              <button
+                type="button"
+                data-filter-module="all"
+                aria-pressed="true"
+              >
+                全部（22）
+              </button>
+              <button
+                type="button"
+                data-filter-module="data"
+                aria-pressed="false"
+              >
+                data（8）
+              </button>
+              <button
+                type="button"
+                data-filter-module="unicode"
+                aria-pressed="false"
+              >
+                unicode（8）
+              </button>
+              <button
+                type="button"
+                data-filter-module="journey"
+                aria-pressed="false"
+              >
+                journey（3）
+              </button>
+              <button
+                type="button"
+                data-filter-module="a11y"
+                aria-pressed="false"
+              >
+                a11y（3）
+              </button>
+            </div>
+            <p class="caption" data-casebook-count role="status">
+              顯示 22 / 22 組對照案例
+            </p>
+            <div class="evidence-table-wrap">
+              <table class="evidence-table">
+                <thead>
+                  <tr>
+                    <th scope="col">模組</th>
+                    <th scope="col">案例 ID</th>
+                    <th scope="col">驗證斷言與使用者影響</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>localized-money</code></td>
+                    <td>法德金額編輯、負數、群組分隔符與保存精度／歐元幣別</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>focus-blur-precision</code></td>
+                    <td>僅檢視四捨五入欄位並離開焦點時仍保留儲存的第五位小數</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>percentage-scale</code></td>
+                    <td>顯示百分比維持預期的實際儲存比例</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>quantity-units</code></td>
+                    <td>由公分切換為公尺時維持相同的實際物理量</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>calendar-leap-day</code></td>
+                    <td>瀏覽器與應用程式時區不同時仍正確保存 2024-02-29</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>instant-offset</code></td>
+                    <td>跨越日界的時間點在加德滿都（+05:45）正確呈現</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>dst-gap</code></td>
+                    <td>拒絕不存在的紐約夏令跳時時間並保留原紀錄</td>
+                  </tr>
+                  <tr data-case-row="data">
+                    <td><span class="case-module-tag">data</span></td>
+                    <td><code>dst-fold</code></td>
+                    <td>精準儲存使用者在紐約秋令重複時段中所選的實例</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>raw-roundtrip</code></td>
+                    <td>多文字混排、組合標記、補充平面漢字（𠮷）與複合 emoji（👩🏽‍💻）經 API 讀回無損</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>grapheme-limit</code></td>
+                    <td>截斷保留完整複合 emoji 並抓出代理對斷裂</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>nfc-storage</code></td>
+                    <td>將分解形式輸入正規化並以宣告的 NFC 儲存</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>canonical-search</code></td>
+                    <td>正規等價的搜尋字串回傳相同紀錄 ID</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>canonical-duplicate</code></td>
+                    <td>正規等價標籤寫入後僅保留一筆保存標籤</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>one-part-name</code></td>
+                    <td>前後端一致支援單名並讀回已保存姓名</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>international-phone</code></td>
+                    <td>英國國內與國際號碼格式皆正規化為宣告值</td>
+                  </tr>
+                  <tr data-case-row="unicode">
+                    <td><span class="case-module-tag">unicode</span></td>
+                    <td><code>address-country</code></td>
+                    <td>切換地址國家時同步更新欄位顯示與必填驗證</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-cart-language</code></td>
+                    <td>切換語言後仍保留語系偏好、草稿、SKU、數量與訂單</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-country-required-region</code></td>
+                    <td>因國家切換新增的必填欄位正常顯示、可輸入且能送出</td>
+                  </tr>
+                  <tr data-case-row="journey">
+                    <td><span class="case-module-tag">journey</span></td>
+                    <td><code>journey-embedded-language</code></td>
+                    <td>嵌入式預約 iframe 跟隨阿拉伯文與 RTL 切換並完成時段選取</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-collection-translation-object</code></td>
+                    <td>計算無障礙名稱包含可見德文標籤而非物件字串插值</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-validation-translation</code></td>
+                    <td>法文表單驗證錯誤時同步更新計算名稱、錯誤說明與參照</td>
+                  </tr>
+                  <tr data-case-row="a11y">
+                    <td><span class="case-module-tag">a11y</span></td>
+                    <td><code>a11y-dialog-focus-language</code></td>
+                    <td>開啟中的對話框切換成日文時保留預期焦點與文字</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <!-- SECTION 5: SCOPE & BOUNDARIES -->
+      <section class="section home-environments" id="scope">
+        <div class="container home-environment-grid">
+          <div>
+            <div class="section-heading">
+              <h2>自動化 Chromium 能證明的項目，誠實標示人工邊界。</h2>
+              <p class="lede">
+                每份報告都清楚記錄執行覆蓋率與證據來源，避免將未執行的檢查誤判為全部通過。
+              </p>
+            </div>
+            <ul class="boundary-list">
+              <li>
+                <strong>僅自動化 Chromium：</strong>所有自動化探針與情境皆於 Playwright
+                Chromium 執行；Safari（WebKit）、Firefox（Gecko）與行動裝置瀏覽器需另行測試。
+              </li>
+              <li>
+                <strong>合成 IME 不等於原生輸入法：</strong>合成 IME 情境透過腳本分派 DOM
+                組字事件以驗證網頁端處理邏輯；作業系統原生輸入法與候選視窗仍須人工確認（<code>native: unsupported</code>）。
+              </li>
+              <li>
+                <strong>無障礙樹不等於螢幕閱讀器實測：</strong><code>a11y</code> 檢查
+                Chromium CDP 計算出的無障礙屬性與焦點；VoiceOver、NVDA、JAWS
+                的朗讀體驗仍須人工測試（<code>native: manual_required</code>）。
+              </li>
+              <li>
+                <strong>先看覆蓋率再看通過：</strong>結束碼 <code>0</code>
+                只代表已設定門檻通過，請務必核對 <code>localeCoverage</code>、
+                <code>ime.coverage</code> 與 <code>scenarios.coverage</code>，或加上
+                <code>--require-coverage</code> 強制要求覆蓋。
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <p>在 CI 或 Coding Agent 中強制要求完整案例庫覆蓋：</p>
+            <div class="agent-terminal">
+              <div class="terminal-header">
+                <span class="terminal-title">
+                  <span class="terminal-dots" aria-hidden="true"
+                    ><i></i><i></i><i></i></span
+                  >CI 與代理門檻 · 強制覆蓋驗證
+                </span>
+                <button
+                  class="copy-button"
+                  type="button"
+                  data-copy="scope-ci-command"
+                  aria-label="複製強制覆蓋驗證指令"
+                >
+                  複製
+                </button>
+              </div>
+              <p class="terminal-prompt">
+                <span class="prompt-symbol" aria-hidden="true">$</span
+                ><span id="scope-ci-command"
+                  >npm run qa -- --casebook fixed --require-coverage
+                  data,unicode,journey,a11y --json</span
+                >
+              </p>
+            </div>
+            <p class="caption">
+              結束碼 <code>0</code>：門檻通過（請核對 coverage） · 結束碼
+              <code>1</code>：達嚴重門檻或缺少必要覆蓋 · 結束碼
+              <code>2</code>：CLI 參數、設定、連線失敗或頁面例外。
+            </p>
+            <figure class="media-frame">
+              <img
+                src="../assets/media/locale-qa-verification-scope.svg"
+                alt="三欄式驗證範圍圖：區分直接頁面檢查、情境設定檢查與人工系統驗證項目"
+                loading="lazy"
+              />
+              <figcaption>
+                直接網址探針、情境設定檢查與人工系統驗證的清楚分工。
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: FIRST CHECK & VIDEOS -->
+      <section class="section" id="first-check">
+        <div class="container">
+          <div class="start-row">
+            <div>
+              <p class="eyebrow">第一次檢查</p>
+              <h2>用內建示範頁立即體驗 Locale QA。</h2>
+              <p>
+                首次安裝只需下載一次 Playwright Chromium；依賴就緒後，在本機跑完
+                <code>broken.html</code>（預期 exit 1）與 <code>fixed.html</code>（預期 exit 0）僅需數秒。也可先觀看下方附繁中字幕的教學影片。
+              </p>
+            </div>
+            <a class="button" href="#install">前往完整安裝步驟 ↑</a>
+          </div>
+
+          <div class="media-grid-2" id="videos">
+            <article class="media-card">
+              <video
+                controls
+                preload="metadata"
+                poster="../assets/media/locale-qa-cover.png"
+              >
+                <source
+                  src="../assets/media/locale-qa-intro.mp4"
+                  type="video/mp4"
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-intro.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-intro.en.vtt"
+                  srclang="en"
+                  label="English"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>產品介紹影片（0:42）</h3>
+                <p>
+                  快速認識 Locale QA 如何定位版面截斷、IME、Unicode
+                  讀回問題並完成重跑驗證，預設開啟繁體中文字幕。
+                </p>
+              </div>
+            </article>
+
+            <article class="media-card">
+              <video controls preload="metadata">
+                <source
+                  src="../assets/media/locale-qa-tutorial.mp4"
+                  type="video/mp4"
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-tutorial.zh-TW.vtt"
+                  srclang="zh-TW"
+                  label="繁體中文"
+                  default
+                />
+                <track
+                  kind="subtitles"
+                  src="../assets/media/locale-qa-tutorial.en.vtt"
+                  srclang="en"
+                  label="English"
+                />
+              </video>
+              <div class="media-card-body">
+                <h3>新手入門教學（2:30）</h3>
+                <p>
+                  完整終端機操作示範：安裝 Playwright Chromium、檢查
+                  <code>broken.html</code>、檢視裁切圖、執行 <code>raw-roundtrip</code>
+                  並確認結束碼 0。
+                </p>
+              </div>
+            </article>
+          </div>
+
+          <figure class="media-frame">
+            <img
+              src="../assets/media/locale-qa-workflow.svg"
+              alt="Locale QA 六步驟閉環驗證流程圖"
+              loading="lazy"
+            />
+            <figcaption>
+              開發者、Coding Agent 與 CI 共用的六步驟閉環驗證流程。
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- SECTION 7: CHOOSE YOUR CHECK -->
+      <section class="section" id="checks">
+        <div class="container">
+          <div class="section-heading">
+            <h2>選擇你的檢查模組。</h2>
+            <p>
+              從零設定的唯讀網址檢查出發，需要互動與資料持久化驗證時再掛上 IME 與情境設定，或透過
+              <code>--checks all</code> 一次輸出整合報告。
+            </p>
+          </div>
+
+          <div class="workflows">
+            <div>
+              <h3>版面、字型與翻譯完整性</h3>
+              <p>
+                直接傳入 <code>--url</code> 檢查水平／垂直溢出、省略號截斷、元素重疊、
+                <code>&lt;html lang&gt;</code>、CJK 襯線字型回退、外洩翻譯鍵、未替換插值、U+FFFD
+                亂碼與 RTL 方向，支援 <code>--locales</code> 與
+                <code>--pseudo-loc</code>。
+              </p>
+              <code>npm run qa -- --url … --pseudo-loc</code>
+            </div>
+
+            <div>
+              <h3>IME 與輸入法組字</h3>
+              <p>
+                結合 JS/TS/JSX/TSX 靜態 AST 掃描與合成 IME 情境，偵測組字期間按 Enter
+                誤送出、按 Escape 誤關對話框、草稿被覆寫與焦點遺失。
+              </p>
+              <code>npm run qa -- --checks ime --ime-config …</code>
+            </div>
+
+            <div>
+              <h3>資料、Unicode、流程與無障礙</h3>
+              <p>
+                透過情境設定驗證本地化數值、DST 切換、<code>api_readback</code>
+                讀回、grapheme 截斷邊界、切換語言保留草稿、國家必填欄位與 CDP 計算無障礙樹。
+              </p>
+              <code>npm run qa -- --checks all --scenario-config …</code>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 8: FAQ -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-heading">
+            <h2>常見問題</h2>
+          </div>
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>Locale QA 會自動修改我的原始碼嗎？</summary>
+              <p>
+                不會。Locale QA 專注於偵測、提供結構化證據與相同條件重跑驗證；修改程式碼與文案由開發者或
+                Coding Agent 完成。
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                為什麼 npm 套件、CLI bin 與 skill ID 仍名為
+                <code>locale-layout-qa</code>？
+              </summary>
+              <p>
+                對外產品名稱為 <strong>Locale QA</strong>，反映已整合版面、字型、IME、資料、Unicode、流程與無障礙能力；套件名稱與執行檔保留為
+                <code>locale-layout-qa</code> 以確保既有腳本與代理安裝完全相容。
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>結束碼 0 就代表所有項目都通過了嗎？</summary>
+              <p>
+                不一定。結束碼 <code>0</code> 代表已設定的門檻通過，仍需檢查 JSON 中的
+                <code>localeCoverage</code>、<code>ime.coverage</code> 與
+                <code>scenarios.coverage</code>，或在 CI 中加上
+                <code>--require-coverage</code> 防止遺漏模組。
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>合成 IME 與 CDP 無障礙檢查能取代人工實測嗎？</summary>
+              <p>
+                不能。合成 IME 驗證網頁端的組字事件保護（<code>native: unsupported</code>），CDP
+                <code>a11y</code> 驗證 Chromium 計算無障礙樹（<code>native: manual_required</code>）；原生作業系統輸入法、VoiceOver／NVDA／JAWS、Safari
+                與 Firefox 仍須另行實測。
+              </p>
+            </details>
+
+            <details class="faq-item">
+              <summary>截圖與報告如何保護敏感資料？</summary>
+              <p>
+                請一律使用測試帳號與合成測試資料。截圖預設關閉，啟用時會自動遮罩表單控制項與標記
+                <code>data-private</code> 的區域；JSON 報告會遮罩常見憑證鍵值並支援步驟層級
+                <code>redact: true</code>，分享前請先檢視內容。
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Locale QA · 抓出只在其他語言才會出現的 Bug。</p>
+        <div class="footer-links">
+          <a href="https://github.com/4yuying/locale-qa">GitHub</a>
+          <a
+            href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
+            >問題案例庫</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/SKILL.md"
+            >SKILL.md</a
+          >
+          <a href="https://github.com/4yuying/locale-qa/blob/main/LICENSE"
+            >MIT 授權</a
+          >
+          <a href="../?lang=en" lang="en" data-language="en">English</a>
+          <a href="../ja/" lang="ja" data-language="ja">日本語</a>
+          <a href="../ko/" lang="ko" data-language="ko">한국어</a>
+        </div>
+      </div>
+    </footer>
+
+    <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+    <a class="back-to-top" href="#top" aria-label="回到頂部" hidden>
+      <span aria-hidden="true">↑</span> 頂部
+    </a>
+  </body>
+</html>

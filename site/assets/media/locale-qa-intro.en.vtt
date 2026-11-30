@@ -1,0 +1,46 @@
+WEBVTT
+
+1
+00:00:00.400 --> 00:00:03.100
+Translated UI still breaks in production.
+
+2
+00:00:03.200 --> 00:00:05.700
+Long German labels clip, badges collide, and RTL direction goes missing.
+
+3
+00:00:06.000 --> 00:00:09.600
+Run Locale QA on a URL to check layout, fonts, and translation integrity.
+
+4
+00:00:09.700 --> 00:00:14.100
+It returns exit code 1 with the exact selector, pixel deficit, and a 24px element crop.
+
+5
+00:00:14.400 --> 00:00:17.400
+A developer or coding agent applies the CSS and HTML fix.
+
+6
+00:00:17.500 --> 00:00:22.500
+Re-run the same check at 1280×800 to verify zero critical findings and exit code 0.
+
+7
+00:00:22.800 --> 00:00:26.200
+Need interactive checks? Configure a synthetic IME scenario
+
+8
+00:00:26.300 --> 00:00:29.000
+to catch Enter-to-send bugs during composition — native OS IME stays manual.
+
+9
+00:00:29.300 --> 00:00:32.800
+Or check Unicode round-trips: HTTP 200 alone does not prove intact storage.
+
+10
+00:00:32.900 --> 00:00:35.700
+Locale QA reads back from the API source and catches dropped characters like 𠮷 and 👩🏽‍💻.
+
+11
+00:00:36.000 --> 00:00:41.600
+Locale QA — Test how your app behaves across languages.
+Built for developers and coding agents.
