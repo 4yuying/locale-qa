@@ -533,7 +533,7 @@ test('reports show which checks actually ran, so a zero-finding run is not mista
   // Pseudo-localization with --locales says that page checks ran once.
   const pseudo = JSON.parse((await cli(['--url', url, '--viewports', '800x600', '--locales', 'en,ja', '--pseudo-loc'])).stdout);
   assert.deepEqual(pseudo.matrix.map(({ locale }) => locale), ['pseudo']);
-  assert.match(pseudo.checks.locale.detail, /pseudo-localization runs once per viewport; --locales en,ja applies to IME and scenario jobs/);
+  assert.match(pseudo.checks.locale.detail, /pseudo-localization runs once per viewport; --locales en,ja expands Synthetic IME jobs; Scenario Doctors use each scenario's configured environment/);
 });
 
 test('scenario reports locate the failing step and mark results without a read-back source', async (t) => {

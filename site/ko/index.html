@@ -189,9 +189,75 @@
           </div>
 
           <div class="home-setup" id="install">
+            <h2>설치 및 첫 번째 테스트</h2>
+            <p class="install-intro">한 가지 방법을 선택하세요. <strong>A</strong>는 내 앱에 Agent Skill을 설치합니다. <strong>B</strong>는 내장 데모, 22쌍 Casebook, 회귀 테스트가 포함된 전체 저장소를 클론합니다.</p>
+
+            <h3 class="install-method" id="install-skill">방법 A — Agent Skill로 설치</h3>
             <div class="home-setup-agent">
-              <h2>설치 및 첫 번째 테스트</h2>
-              <p>이 프롬프트를 코딩 에이전트에 복사해 실행하세요:</p>
+              <p>이 프롬프트를 코딩 에이전트에 붙여 넣으세요:</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >코딩 에이전트
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-prompt"
+                    aria-label="Agent Skill 설치 프롬프트 복사"
+                  >
+                    복사
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="skill-install-prompt">이 애플리케이션의 루트에서 <span translate="no">npx skills add 4yuying/locale-qa</span>를 실행하세요. <span translate="no">locale-layout-qa</span> 스킬이 실제로 설치된 위치(보통 <span translate="no">.agents/skills/locale-layout-qa</span>)를 확인하고, 그곳에서 <span translate="no">npm ci &amp;&amp; npx playwright install chromium</span>을 실행한 뒤 <span translate="no">SKILL.md</span>를 읽으세요. 애플리케이션 루트로 돌아와 테스트 서버가 <span translate="no">http://127.0.0.1:3000</span>에서 실행 중일 때 <span translate="no">node &lt;skill-dir&gt;/scripts/run-qa.js --url http://127.0.0.1:3000 --crop-dir qa-artifacts/crops --out qa-artifacts/qa-report.json --json</span>을 실행하고, 종료 코드·gate·커버리지·발견 사항을 보고한 다음, 검사를 완화하지 않고 근본 원인을 수정한 뒤 같은 명령으로 다시 실행하세요.</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+            <div class="home-setup-command install-skill-steps">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>1 · 설치(애플리케이션 루트에서)</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-command"
+                    aria-label="Agent Skill 설치 명령 복사"
+                  >
+                    복사
+                  </button>
+                </div>
+                <pre><code id="skill-install-command">npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa
+npm ci
+npx playwright install chromium</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>2 · 실행(애플리케이션 루트로 돌아와서)</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-run-command"
+                    aria-label="Agent Skill 실행 명령 복사"
+                  >
+                    복사
+                  </button>
+                </div>
+                <pre><code id="skill-run-command">node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json</code></pre>
+              </div>
+              <p class="caption">설치 경로는 에이전트, 설치 범위, 설치 프로그램 버전에 따라 다를 수 있습니다. 설치 프로그램이 알려 주는 실제 디렉터리를 사용하세요. <code>--out</code>과 <code>--crop-dir</code>를 지정하면 보고서와 크롭 이미지는 애플리케이션 디렉터리에 저장됩니다. 설치된 스킬에는 CLI와 데모만 들어 있으므로 <code>npm test</code>를 실행하려면 방법 B를 사용하세요. Linux 또는 CI에서는 <code>npx playwright install --with-deps chromium</code>과 <code>sudo apt-get install -y fonts-noto-cjk</code>를 실행하세요. Chromium에는 시스템 라이브러리가 필요하며, CJK 고딕(산세리프) 글꼴이 없으면 중국어·일본어·한국어 텍스트가 다른 글꼴로 표시되고 글꼴 검사가 그 대체를 보고합니다.</p>
+            </div>
+
+            <h3 class="install-method" id="install-clone">방법 B — 저장소 클론</h3>
+            <div class="home-setup-agent">
+              <p>또는 이 프롬프트를 코딩 에이전트에 붙여 넣으세요:</p>
               <div class="agent-terminal">
                 <div class="terminal-header">
                   <span class="terminal-title">
@@ -249,10 +315,7 @@ npm run serve:demo</code></pre>
               <p class="caption">
                 Node.js 22 이상과 <code>git</code>이 필요합니다. 터미널 1을 열어 두세요(Linux/CI는
                 <code>--with-deps</code> 및 <code>fonts-noto-cjk</code> 포함). 패키지/CLI/스킬 ID는
-                <code>locale-layout-qa</code>를 유지합니다. Agent Skill로 바로 설치하려면
-                <code>npx skills add 4yuying/locale-qa</code>를 실행한 뒤 <code>.agents/skills/locale-layout-qa</code>에서
-                <code>npm ci &amp;&amp; npx playwright install chromium</code>을 실행하세요.
-              </p>
+                <code>locale-layout-qa</code>를 유지합니다. </p>
             </details>
 
             <details class="home-install-options" open>
@@ -289,7 +352,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                   <strong>내 앱 검사하기:</strong> 내 프로젝트 폴더에서
                   <code
                     >node /path/to/locale-qa/scripts/run-qa.js --url
-                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                    http://127.0.0.1:3000</code
                   >를 실행하세요.
                 </li>
               </ol>
@@ -745,8 +808,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  브라우저의 실제 <code>clientWidth</code>와 <code>scrollWidth</code>를
-                  측정합니다(Locale QA가 Playwright에서 수행하는 동일 원리).
+                  인터랙티브 예시: 사용 중인 브라우저에서 실제 <code>clientWidth</code>와 <code>scrollWidth</code>를 측정합니다(Locale QA가 Playwright로 검사하는 기하와 동일). Locale QA 실행 결과가 아니며, 실제 보고서는 CLI로 생성하세요.
                 </figcaption>
               </figure>
             </div>
@@ -941,8 +1003,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  Locale QA의 <code>raw-roundtrip</code>, <code>grapheme-limit</code>,
-                  <code>nfc-storage</code> 사례집 단언을 재현한 인터랙티브 모델.
+                  인터랙티브 예시: 여기의 POST, HTTP 200, 읽기 결과는 미리 정의된 데모 데이터를 사용하며 네트워크 요청은 보내지 않습니다. 이 예시는 Locale QA의 <code>raw-roundtrip</code>, <code>grapheme-limit</code>, <code>nfc-storage</code> Casebook 어설션 흐름을 보여 줍니다. 실제 API 왕복 검증은 CLI Casebook(<code>--casebook broken --case raw-roundtrip</code>)으로 재현하세요.
                 </figcaption>
               </figure>
             </div>

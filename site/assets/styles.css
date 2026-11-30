@@ -512,6 +512,25 @@ section[id] {
   margin-block: 0.9rem;
 }
 
+.install-intro {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  margin-bottom: 0.5rem;
+}
+
+.home-start-grid .home-setup .install-method {
+  margin-block: 1.4rem 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.install-skill-steps .caption {
+  margin-top: 0.5rem;
+}
+
 .setup-steps-note {
   margin: 0.55rem 0 0.75rem;
   padding-inline-start: 1.2rem;

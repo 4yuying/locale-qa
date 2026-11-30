@@ -120,15 +120,18 @@ node /path/to/locale-qa/scripts/run-qa.js \
   --locales en,de,ja,zh-TW \
   --locale-mode query --locale-param lang \
   --viewports 1280x800,390x844 \
-  --ready-selector '#app-ready' \
   --crop-dir ./qa-artifacts/crops \
   --out ./qa-artifacts/qa-report.json
 ```
 
+這個指令不需先修改網站即可執行。若你的網站不是用 `?lang=` 切換語系，請改用其他 `--locale-mode`（`query`、`path`、`cookie`、`storage`），或先只用單一 `--url`、不加 `--locales` 試跑。
+
+- **選用：** `--ready-selector '<CSS>'` 會在頁面探針前最多等待 10 秒，直到第一個可見的符合元素出現。只在翻譯或前端程式非同步載入時使用，且選擇器必須是你網站中**實際存在**的元素（例如 `--ready-selector '[data-i18n-ready]'`）；永遠不會出現的選擇器會讓執行以結束碼 `2` 結束。
 - `--out`、`--crop-dir`、`--screenshot-dir`、`--scenario-config` 與 `--ime-config` 會相對於**目前執行目錄**解析；設定檔內的 `"adapter"` 與 `"sourceFiles"` 則相對於該設定檔所在目錄解析。
 - 單純 `--url` 執行唯讀頁面探針（`network`、`geometry`、`font-forensics`、`integrity`）並於導覽、等待就緒與探針執行期間收集未捕捉的 `pageerror`；IME 與資料／Unicode／流程／無障礙檢查需搭配 `--ime-config` 或 `--scenario-config`。
 - `--checks all` 會執行頁面檢查與所有**已設定**的 IME／情境模組；未設定模組回報 `not_configured`，Gate 行會標示 `partial coverage` 並列出模組名稱（JSON：`gate.coverage: "partial"`、`gate.incompleteChecks`）。除非以 `--require-coverage` 或 JSON 內的 `requiredCoverage` 強制要求，結束碼仍為 `0`。
-- `--pseudo-loc` 對每個 viewport 只執行一次偽本地化頁面檢查；與 `--locales` 併用時，語系清單套用於 IME 與情境工作（報告會在 `checks.locale.detail` 註明）。
+- `--pseudo-loc` 對每個 viewport 只執行一次偽本地化頁面檢查；與 `--locales` 併用時，語系清單仍會展開合成 IME 工作（報告會在 `checks.locale.detail` 註明）。
+- 語系矩陣的套用方式：頁面檢查依「語系 × viewport」執行；合成 IME 依「情境 × 語系 × viewport」執行；Scenario Doctors（data、unicode、journey、a11y）依「情境 × viewport」執行，並使用每個情境自己的 `environment`（`uiLanguage`、`browserLocale`、`browserTimeZone`）。`--locales` **不會**把每個情境複製到每個語系；需要哪些環境，就為每個環境各設定一個情境。
 - 完整步驟與可執行的外部情境設定範例請見 [references/ci-integration.md](./references/ci-integration.md) 與 [references/examples/external-app-scenarios.json](./references/examples/external-app-scenarios.json)。
 
 ---
@@ -183,7 +186,7 @@ npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x
 請先閱讀 /path/to/locale-qa/skills/locale-layout-qa/SKILL.md，接著檢查我在 /path/to/my-web-app 的網頁專案：
 1. 確認本機測試伺服器已在 http://127.0.0.1:3000 啟動（若未啟動，使用合成測試資料啟動它）。
 2. 在 /path/to/my-web-app 目錄內執行 Locale QA 並輸出純 JSON：
-   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --ready-selector '#app-ready' --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
    （若專案有 ./qa/scenarios.json 或 ./qa/ime.json，一併以 --checks all 與 --require-coverage 執行。）
 3. 依序檢查 gate、executionErrors、localeCoverage／各模組 coverage 與 issues[]（僅在 DOM 數據不足時檢視 cropPath）。
 4. 在 /path/to/my-web-app 完成最小必要修復，不可停用規則或忽略錯誤。
@@ -243,8 +246,8 @@ JSON 報告提供規則代碼、選擇器或程式碼行號、像素預算與證
 
 | 結束碼 | 意義 |
 | --- | --- |
-| `0` | 已設定門檻通過；請核對 `checks` 與 `gate.coverage`（`complete`／`partial`／`none`）確認實際執行範圍（未設必要覆蓋且無執行檢查時會標示 `not_run`）。 |
-| `1` | 問題達到 `--fail-on` 門檻（預設 `critical`）或缺少必要覆蓋（`--require-coverage` / IME `requiredCoverage`）。 |
+| `0` | 沒有阻擋性問題，也沒有缺少必要覆蓋。這**不**代表所有檢查都已執行或網站沒有任何錯誤；請核對 `checks` 與 `gate.coverage`（`complete`／`partial`／`none`）確認實際執行範圍（未設必要覆蓋且無執行檢查時會標示 `not_run`）。 |
+| `1` | 有阻擋性問題（達到 `--fail-on` 門檻，預設 `critical`）或缺少必要覆蓋（`--require-coverage` / IME `requiredCoverage`）。 |
 | `2` | CLI 參數、設定錯誤、連線／瀏覽器失敗，或導覽／就緒／探針／情境期間發生的未捕捉頁面 JavaScript 例外（`execution_error`；`--fail-on none` 不會壓成成功）。 |
 
 請先檢查 `gate.exitCode`、`gate.reason` 與 `gate.coverage`，再核對各模組的 `checks` 摘要、`executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。data 與 unicode 情境若通過但未斷言任何讀回來源（`api`、`storage` 或 `adapter`），會附上 `evidenceNote` 說明尚未證明資料已保存。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。若某個子資源卡住，使 `load` 事件 15 秒內未觸發，頁面探針仍會在已渲染的文件上執行，並記錄 `loadComplete: false` 與警告，覆蓋範圍標示為部分（partial）。

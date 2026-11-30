@@ -131,6 +131,14 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 A bare `--url` runs read-only **page checks** (including multi-locale matrices via `--locales` and `+35%` stress testing via `--pseudo-loc`). **Scenarios** exercise real inputs, submissions, storage read-back, and flows via `--scenario-config` (`--checks data,unicode,journey,a11y`) or `--ime-config` (`--checks ime`). Pass `--checks all` to combine page checks and configured scenarios in a single report.
 
+How the locale matrix applies:
+
+| Check | Runs per | Locale source |
+| --- | --- | --- |
+| Page checks (`--url`) | locale × viewport | `--locales` / `--locale` (one `pseudo` run per viewport with `--pseudo-loc`) |
+| Synthetic IME (`--ime-config`) | scenario × locale × viewport | `--locales` / `--locale` |
+| Scenario Doctors (`--scenario-config`) | scenario × viewport | Each scenario's own `environment` (`uiLanguage`, `browserLocale`, `browserTimeZone`). `--locales` does **not** repeat a scenario per locale; add one scenario per environment you want covered. |
+
 ### Check your own site
 
 You do not need to move your app into `locale-qa/`. Keep `locale-qa/` installed once, start your own app in **your application directory** (**Terminal 1**), and invoke `scripts/run-qa.js` from **your application directory** (**Terminal 2**):
@@ -142,16 +150,17 @@ node /path/to/locale-qa/scripts/run-qa.js \
   --locales en,de,ja,zh-TW \
   --locale-mode query --locale-param lang \
   --viewports 1280x800,390x844 \
-  --ready-selector '#app-ready' \
   --crop-dir ./qa-artifacts/crops \
   --out ./qa-artifacts/qa-report.json
 ```
 
+This works on an unmodified app. If your app does not switch language with `?lang=`, change `--locale-mode` (`query`, `path`, `cookie`, `storage`) or start with a single `--url` run without `--locales`.
+
 - `--out`, `--crop-dir`, `--screenshot-dir`, `--scenario-config`, and `--ime-config` resolve relative to your **current working directory**. Inside config JSON files, `"adapter"` and `"sourceFiles"` resolve relative to the config file itself.
-- `--ready-selector` waits up to 10 seconds for the first visible match (use it when translations or client bundles load asynchronously).
+- **Optional:** `--ready-selector '<CSS>'` waits up to 10 seconds for the first visible match before page probes. Use it only when translations or client bundles load asynchronously, and only with a selector that **already exists** in your app (for example `--ready-selector '[data-i18n-ready]'`). A selector that never appears ends the run with exit `2`.
 - Bare `--url` runs read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution. IME and stateful data/Unicode/journey/a11y checks require `--ime-config` or `--scenario-config`.
 - `--checks all` runs page checks plus every **configured** IME/scenario module; unconfigured modules report `not_configured`, and the gate line shows `partial coverage` with their names (JSON: `gate.coverage: "partial"`, `gate.incompleteChecks`). Exit stays `0` unless you enforce modules with `--require-coverage` (or `"requiredCoverage"` in JSON).
-- `--pseudo-loc` runs page checks once per viewport on pseudo-localized text; combined with `--locales`, the locale list applies to IME and scenario jobs (the report says so in `checks.locale.detail`).
+- `--pseudo-loc` runs page checks once per viewport on pseudo-localized text; combined with `--locales`, the locale list still expands Synthetic IME jobs (the report says so in `checks.locale.detail`).
 - After fixing issues in your app, re-run the **exact same command** and confirm `exit 0` and clean `coverage`.
 
 See [Using Locale QA on Your Own App, with Coding Agents, and in CI](./references/ci-integration.md) and the runnable [external scenario config example](./references/examples/external-app-scenarios.json).
@@ -208,7 +217,7 @@ Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.
 Then check my web app in /path/to/my-web-app:
 1. Confirm my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data).
 2. Choose appropriate checks and run Locale QA from /path/to/my-web-app with pure JSON output:
-   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --ready-selector '#app-ready' --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
    (Include --checks all --scenario-config <file> --require-coverage <modules> or --ime-config <file> when present.)
 3. Inspect gate, executionErrors, localeCoverage / scenario coverage, and issues[] (open cropPath only when DOM metrics alone are ambiguous).
 4. Fix the root causes in /path/to/my-web-app without weakening checks or suppressing errors.
@@ -238,8 +247,8 @@ The JSON report records rule codes, selectors or source lines, pixel budgets, an
 
 | Exit | Meaning |
 | --- | --- |
-| `0` | Configured gates passed. Read `checks` and `gate.coverage` (`complete` / `partial` / `none`) to see which checks actually ran (`not_run` exits `0` when no required coverage is set). |
-| `1` | Findings met the `--fail-on` severity threshold (default: `critical`) or required coverage (`--require-coverage` / IME `requiredCoverage`) was missing. |
+| `0` | No blocking findings and no missing required coverage. It does **not** mean every check ran or that no bugs exist: read `checks` and `gate.coverage` (`complete` / `partial` / `none`) to see what actually ran (`not_run` exits `0` when no required coverage is set). |
+| `1` | Blocking findings (at or above `--fail-on`, default `critical`) or missing required coverage (`--require-coverage` / IME `requiredCoverage`). |
 | `2` | CLI usage, configuration, browser/network failure, or uncaught page JavaScript error observed during navigation, readiness, probes, IME, or scenario steps (`execution_error`; `--fail-on none` never suppresses exit `2`). |
 
 Check `gate.exitCode`, `gate.reason` and `gate.coverage`, then the per-module `checks` summary, `executionErrors`, `localeCoverage`, `ime.coverage`, and `scenarios.coverage` (`criticalCount === 0` alone does not confirm full coverage). Data and Unicode scenarios that pass without asserting a read-back source (`api`, `storage`, or `adapter`) carry an `evidenceNote` saying persistence was not shown. Default `--url` runs collect uncaught page `pageerror` exceptions during navigation, readiness, and probe execution (up to 5 retained per run in `localeCoverage.runs[].pageErrors` and `executionErrors`, without treating ordinary `console.error()` logs as execution errors or claiming coverage of errors thrown after the check finishes). Pages returning HTTP 404/500 report `HTTP_ERROR_STATUS` and skip content probes; partial matrix failures keep completed runs and exit `2`. If a subresource stalls and the window `load` event does not fire within 15 seconds, page probes still run on the rendered document, the run records `loadComplete: false` with a warning, and coverage is reported as partial.

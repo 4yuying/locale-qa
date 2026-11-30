@@ -42,10 +42,13 @@ node ~/tools/locale-qa/scripts/run-qa.js \
   --locales en,de,ja,zh-TW \
   --locale-mode query --locale-param lang \
   --viewports 1280x800,390x844 \
-  --ready-selector '#app-ready' \
   --crop-dir ./qa-artifacts/crops \
   --out ./qa-artifacts/qa-report.json
 ```
+
+This command needs no changes to your app. If your app does not switch language with `?lang=`, choose another `--locale-mode` (`query`, `path`, `cookie`, `storage`) or drop `--locales` for a first single-locale run.
+
+**Optional readiness wait (advanced).** If translations or client bundles load asynchronously, add `--ready-selector '<CSS>'` with a selector that **already exists** in your app once it is ready, for example `--ready-selector '[data-i18n-ready]'`. It waits up to 10 seconds for the first visible match; a selector that never appears ends the run with exit `2`. Omit it otherwise.
 
 ### How paths resolve across directories
 
@@ -61,6 +64,7 @@ node ~/tools/locale-qa/scripts/run-qa.js \
 | Bare `--url` (default `--checks locale`) | Read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution | Inspect `localeCoverage.status`, `localeCoverage.completedRuns / plannedRuns`, and per-run `probes` |
 | `--checks ime --ime-config <file>` | Static AST scan on configured `sourceFiles` + synthetic DOM composition scenarios on configured `scenarios` | Inspect `ime.coverage.static` and `ime.coverage.synthetic`; `native` stays `unsupported` (manual OS verification) |
 | `--checks data,unicode,journey,a11y --scenario-config <file>` | Only the scenarios configured in your JSON file for the selected modules | Inspect `scenarios.coverage.<module>` (`completed / planned`); pass `--require-coverage` or declare `"requiredCoverage"` in JSON |
+| Locale matrix | Page checks run per locale × viewport; Synthetic IME runs per scenario × locale × viewport; Scenario Doctors run per scenario × viewport in each scenario's own `environment` (`--locales` does not repeat them per locale) | Compare `localeCoverage.plannedRuns`, `ime.coverage.synthetic.plannedRuns`, and `scenarios.coverage.<module>.planned` with what you expected |
 | `--checks all` | Runs `locale` plus every configured `ime` and scenario module; **unconfigured modules report `not_configured`** and the gate shows `coverage: "partial"` with `incompleteChecks` | Never rely on `exit 0` or `criticalCount === 0` alone—check `checks` / `gate.coverage` or add `--require-coverage` |
 
 ### Minimal runnable external scenario config
@@ -72,7 +76,6 @@ node ~/tools/locale-qa/scripts/run-qa.js \
   --checks locale,journey \
   --url http://127.0.0.1:3000 \
   --viewports 1280x800,390x844 \
-  --ready-selector '#app-ready' \
   --scenario-config ./qa/scenarios.json \
   --require-coverage journey \
   --crop-dir ./qa-artifacts/crops \
@@ -136,7 +139,7 @@ Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.
 Then audit my web app in /path/to/my-web-app:
 1. Verify that my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data if needed).
 2. Run Locale QA from /path/to/my-web-app using:
-   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --ready-selector '#app-ready' --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+   node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
    (If ./qa/scenarios.json or ./qa/ime.json exists, include it with --checks all and --require-coverage.)
 3. Parse the JSON report and check gate, executionErrors, localeCoverage / scenario coverage, and issues[]. Inspect cropPath images only where DOM geometry alone is ambiguous.
 4. Fix the root causes in /path/to/my-web-app without weakening assertions or suppressing errors.
@@ -155,26 +158,26 @@ Use [references/examples/user-ci-locale-qa.yml](./examples/user-ci-locale-qa.yml
 | --- | --- |
 | `APP_START_CMD` | Your app's local test/preview start command (for example `npm run preview -- --host 127.0.0.1 --port 4173`) |
 | `APP_URL` | Your loopback URL (`http://127.0.0.1:<port>`) |
-| `READY_SELECTOR` | A visible DOM selector rendered once translations/hydration finish (or remove `--ready-selector` if static) |
-| `ref:` on `4yuying/locale-qa` | A verified, pinned commit SHA from `4yuying/locale-qa` `main` |
+| `ref:` on `4yuying/locale-qa` | A verified, pinned commit SHA from `4yuying/locale-qa` `main` (the template pins one whose CI passed) |
+| Optional `--ready-selector` | Only if your app loads translations asynchronously: a selector that exists in your app once it is ready. The template leaves it out. |
 | `--locales`, `--viewports`, `--scenario-config`, `--require-coverage` | The exact locales, viewports, and required scenario modules your app must pass |
 
-### Private repository access (while `4yuying/locale-qa` is private)
+### Repository access
 
-GitHub's default `GITHUB_TOKEN` only has permission to check out the repository running the workflow. While `4yuying/locale-qa` remains **private**:
+**Public repository (default).** When `4yuying/locale-qa` is public, the template needs no secret or personal access token: `actions/checkout` reads public repositories anonymously. The workflow requests only `contents: read` and sets `persist-credentials: false` on both checkouts so no token stays in the workspace.
 
-1. Create a fine-grained Personal Access Token (or GitHub App installation token) scoped to `4yuying/locale-qa` with **Contents: Read-only**.
+**Private repository (optional alternative).** If you use a private copy or fork, GitHub's default `GITHUB_TOKEN` can only check out the repository running the workflow:
+
+1. Create a fine-grained Personal Access Token (or GitHub App installation token) scoped to that repository with **Contents: Read-only**.
 2. Save it in your application repository under **Settings → Secrets and variables → Actions** as `LOCALE_QA_REPO_TOKEN`.
-3. Pass `token: ${{ secrets.LOCALE_QA_REPO_TOKEN }}` and `persist-credentials: false` to the `actions/checkout` step for `4yuying/locale-qa`.
-
-Do **not** make `4yuying/locale-qa` public just to simplify CI checkout.
+3. Uncomment `token: ${{ secrets.LOCALE_QA_REPO_TOKEN }}` in the Locale QA checkout step (keep `persist-credentials: false`).
 
 ### Failure semantics and required gates
 
 - **Do not** set `continue-on-error: true` or append `|| true` on the Locale QA step.
-- **Exit `0`** means configured gates passed—use `--require-coverage` when scenario modules are mandatory so missing configs or skipped scenarios fail with exit **`1`** instead of quietly passing.
+- **Exit `0`** means no blocking findings and no missing required coverage. It does not prove that every check ran or that no bugs exist. Use `--require-coverage` when scenario modules are mandatory so missing configs or skipped scenarios fail with exit **`1`** instead of quietly passing.
 - **Exit `1`** fails the job on threshold findings (e.g. clipped German text, leaked i18n keys, failing `api_readback`) or missing required coverage.
-- **Exit `2`** fails the job on invalid flags/config, server startup/readiness failure, missing Chromium, or uncaught JavaScript `pageerror` exceptions observed during navigation, readiness, or probes.
+- **Exit `2`** fails the job on invalid flags/config, server startup/readiness failure, missing Chromium, or uncaught JavaScript `pageerror` exceptions observed during navigation, readiness, probes, IME runs, or scenario setup, steps and cleanup. Exit `2` wins over assertion failures, `--fail-on none`, and `--ignore-code`; findings established before the error stay in the report.
 - The `Upload QA report and failure evidence` step uses `if: always()` so `qa-artifacts/qa-report.json`, element crops, and `app-server.log` remain downloadable after a red build without overriding the step's non-zero exit code.
 
 ### Verify your CI setup with both passing and failing cases

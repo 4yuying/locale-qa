@@ -186,9 +186,75 @@
           </div>
 
           <div class="home-setup" id="install">
+            <h2>安裝並完成第一次測試</h2>
+            <p class="install-intro">請擇一安裝。<strong>A</strong> 把 Agent Skill 安裝進你自己的 app；<strong>B</strong> 複製完整儲存庫，包含內建示範、22 組案例庫與回歸測試。</p>
+
+            <h3 class="install-method" id="install-skill">方法 A — 以 Agent Skill 安裝</h3>
             <div class="home-setup-agent">
-              <h2>安裝並完成第一次測試</h2>
               <p>將這段提示詞貼給你的 Coding Agent：</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >你的 Coding Agent
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-prompt"
+                    aria-label="複製 Agent Skill 安裝提示詞"
+                  >
+                    複製
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="skill-install-prompt">在這個應用程式的根目錄執行 <span translate="no">npx skills add 4yuying/locale-qa</span>。找出 <span translate="no">locale-layout-qa</span> skill 實際安裝的位置（常見為 <span translate="no">.agents/skills/locale-layout-qa</span>），在該目錄執行 <span translate="no">npm ci &amp;&amp; npx playwright install chromium</span>，並閱讀其中的 <span translate="no">SKILL.md</span>。回到應用程式根目錄，在測試伺服器運行於 <span translate="no">http://127.0.0.1:3000</span> 時執行 <span translate="no">node &lt;skill-dir&gt;/scripts/run-qa.js --url http://127.0.0.1:3000 --crop-dir qa-artifacts/crops --out qa-artifacts/qa-report.json --json</span>，回報結束碼、gate、覆蓋範圍與問題，在不放寬檢查的前提下修正根因，再以相同指令重新執行。</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+            <div class="home-setup-command install-skill-steps">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>1 · 安裝（在你的應用程式根目錄）</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-command"
+                    aria-label="複製 Agent Skill 安裝指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <pre><code id="skill-install-command">npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa
+npm ci
+npx playwright install chromium</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>2 · 執行（回到應用程式根目錄）</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-run-command"
+                    aria-label="複製 Agent Skill 執行指令"
+                  >
+                    複製
+                  </button>
+                </div>
+                <pre><code id="skill-run-command">node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json</code></pre>
+              </div>
+              <p class="caption">安裝路徑可能因 Agent、安裝範圍與安裝程式版本而不同，請以安裝程式顯示的實際目錄為準。加上 <code>--out</code> 與 <code>--crop-dir</code> 時，報告與裁切圖會存在你的應用程式目錄。安裝的 skill 只包含 CLI 與示範，若要執行 <code>npm test</code> 請使用方法 B。 在 Linux 或 CI 上請執行 <code>npx playwright install --with-deps chromium</code> 與 <code>sudo apt-get install -y fonts-noto-cjk</code>：Chromium 需要系統函式庫；若沒有 CJK 無襯線字型，中日韓文字會改用其他字型，字型檢查也會回報這個替代情況。</p>
+            </div>
+
+            <h3 class="install-method" id="install-clone">方法 B — 複製（clone）儲存庫</h3>
+            <div class="home-setup-agent">
+              <p>或將這段提示詞貼給你的 Coding Agent：</p>
               <div class="agent-terminal">
                 <div class="terminal-header">
                   <span class="terminal-title">
@@ -249,11 +315,7 @@ npm run serve:demo</code></pre>
                 需要 Node.js 22 以上與 <code>git</code>。請保持終端機 1 開著（Linux／CI 請使用
                 <code>npx playwright install --with-deps chromium</code> 並安裝
                 <code>fonts-noto-cjk</code>）。套件與 CLI／skill 名稱保留為
-                <code>locale-layout-qa</code>。也可直接以 Agent Skill 安裝：執行
-                <code>npx skills add 4yuying/locale-qa</code>，再於
-                <code>.agents/skills/locale-layout-qa</code> 內執行
-                <code>npm ci &amp;&amp; npx playwright install chromium</code>。
-              </p>
+                <code>locale-layout-qa</code>。</p>
             </details>
 
             <details class="home-install-options" open>
@@ -290,7 +352,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                   <strong>接著測試自己的 app：</strong>在自己的專案目錄執行
                   <code
                     >node /path/to/locale-qa/scripts/run-qa.js --url
-                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                    http://127.0.0.1:3000</code
                   >。
                 </li>
               </ol>
@@ -783,8 +845,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  即時讀取瀏覽器實際 <code>clientWidth</code> 與
-                  <code>scrollWidth</code>，與 Locale QA 透過 Playwright 執行的量測原理相同。
+                  互動示意：在你自己的瀏覽器中以實際的 <code>clientWidth</code> 與 <code>scrollWidth</code> 量測，與 Locale QA 透過 Playwright 檢查的幾何相同。這不是 Locale QA 的實際執行結果；真實報告請執行 CLI 產生。
                 </figcaption>
               </figure>
             </div>
@@ -1019,9 +1080,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  依 Locale QA 內建 <code>raw-roundtrip</code>、
-                  <code>grapheme-limit</code> 與 <code>nfc-storage</code>
-                  案例庫斷言製作的互動示意。
+                  互動示意：此處的 POST、HTTP 200 與讀回使用預先定義的示範資料，不會送出任何網路請求。這個互動示意展示 Locale QA <code>raw-roundtrip</code>、<code>grapheme-limit</code> 與 <code>nfc-storage</code> 案例庫斷言的流程。請執行 CLI 案例庫（<code>--casebook broken --case raw-roundtrip</code>）重現實際的 API 往返驗證。
                 </figcaption>
               </figure>
             </div>

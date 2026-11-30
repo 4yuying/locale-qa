@@ -82,7 +82,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json`을 실행하세요. Codex·Claude Code 등 Agent Skills 호환 에이전트에는 `npx skills add 4yuying/locale-qa`로 스킬을 설치한 뒤 `.agents/skills/locale-layout-qa`에서 `npm ci && npx playwright install chromium`을 한 번 실행할 수 있습니다. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`skills/locale-layout-qa/SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
+별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --out ./qa-report.json`을 실행하세요(앱을 미리 수정할 필요는 없습니다. `--ready-selector`는 선택 사항이며, 번역이 비동기로 로드될 때 앱에 실제로 존재하는 요소만 지정하세요). Codex·Claude Code 등 Agent Skills 호환 에이전트에는 `npx skills add 4yuying/locale-qa`로 스킬을 설치한 뒤 `.agents/skills/locale-layout-qa`에서 `npm ci && npx playwright install chromium`을 한 번 실행할 수 있습니다. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`skills/locale-layout-qa/SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
 
 스킬을 설치했다면 애플리케이션 루트 디렉터리로 돌아가 실행하세요:
 
@@ -118,7 +118,7 @@ node .agents/skills/locale-layout-qa/scripts/run-qa.js \
 
 *편집 가능한 다이어그램 소스: [locale-qa-verification-scope.mmd](./references/images/locale-qa-verification-scope.mmd)*
 
-URL만 전달하면 읽기 전용 **페이지 검사**(`--locales` 행렬 검사 및 `--pseudo-loc` +35% 가상 현지화 지원)가 실행됩니다. 입력·제출·저장 검증은 `--scenario-config` 또는 `--ime-config`를 사용하고, `--checks all`로 모든 결과를 한 보고서에 묶을 수 있습니다.
+URL만 전달하면 읽기 전용 **페이지 검사**(`--locales` 행렬 검사 및 `--pseudo-loc` +35% 가상 현지화 지원)가 실행됩니다. 입력·제출·저장 검증은 `--scenario-config` 또는 `--ime-config`를 사용하고, `--checks all`로 모든 결과를 한 보고서에 묶을 수 있습니다. 로케일 행렬 적용 범위: 페이지 검사는 '로케일 × 뷰포트', 합성 IME는 '시나리오 × 로케일 × 뷰포트'로 실행됩니다. Scenario Doctors(data·unicode·journey·a11y)는 '시나리오 × 뷰포트'로 실행되며 각 시나리오의 `environment`를 사용합니다. `--locales`는 시나리오를 로케일마다 복제하지 않습니다.
 
 ---
 
@@ -146,8 +146,8 @@ JSON 보고서에는 규칙 코드, 선택자 또는 소스 위치, 픽셀 예�
 
 | 종료 코드 | 의미 |
 | --- | --- |
-| `0` | 설정한 기준을 통과했습니다(실제 실행 범위는 `checks`와 `gate.coverage`(`complete`/`partial`/`none`)에서 반드시 확인하세요. 설정되지 않은 모듈이 있으면 Gate 줄에 `partial coverage`가 표시됩니다). |
-| `1` | 지정한 `--fail-on` 심각도 기준에 도달했거나 필수 커버리지가 누락되었습니다. |
+| `0` | 차단 수준의 발견 사항이나 누락된 필수 커버리지가 없습니다. 모든 검사가 실행되었거나 버그가 없다는 보장은 아닙니다(실제 실행 범위는 `checks`와 `gate.coverage`(`complete`/`partial`/`none`)에서 반드시 확인하세요. 설정되지 않은 모듈이 있으면 Gate 줄에 `partial coverage`가 표시됩니다). |
+| `1` | 차단 수준의 발견 사항(`--fail-on` 기준 이상)이 있거나 필수 커버리지가 누락되었습니다. |
 | `2` | 인수·설정 오류, 브라우저/네트워크 실패 또는 탐색·준비·프로브·시나리오 관찰 중 발생한 처리되지 않은 페이지 JavaScript 예외(`execution_error`. `--fail-on none`으로도 숨겨지지 않으며 일반 `console.error()`만으로는 실패하지 않습니다). |
 
 ### 결함 사례집 예제 (`raw-roundtrip`)
