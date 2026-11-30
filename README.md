@@ -22,9 +22,9 @@
   <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![Locale QA cover: a clipped German button reported as TEXT_TRUNCATED with exit code 1, then the fixed demo passing with 0 critical findings and exit code 0. Click to open the 42-second intro video.](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA cover: a clipped German button reported as TEXT_TRUNCATED with exit code 1, then the fixed demo passing with 0 critical findings and exit code 0. Click to watch the 42-second intro video on the Locale QA website.](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/?lang=en#videos)
 
-<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">Watch the 42-second intro (MP4, 1280×720)</a> · Subtitles: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/?lang=en#videos">Watch the 42-second intro with subtitles</a> on the Locale QA website · <a href="./references/media/locale-qa-intro.mp4">MP4 file in this repo</a> (GitHub shows a download link, not a player) · Subtitles: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 Locale QA runs Playwright, Chromium and the Chrome DevTools Protocol (CDP) against your pages and configured user flows. It writes a terminal summary, a JSON report and optional element crops, and exits `0`, `1` or `2` so the same command works by hand, in CI, or for a coding agent. It reports problems; it does not change your code.
 
@@ -43,16 +43,13 @@ The npm package, CLI bin and skill ID keep the name `locale-layout-qa` for compa
 - Switching country hides a field checkout still requires, or switching language leaves an accessible name in the previous language. [Bug Casebook](./references/locale-bug-casebook.md#cases)
 - An API responds with HTTP 200 on save, yet `api_readback` drops a supplementary Han character (`𠮷`) and parts of a joined emoji (`👩🏽‍💻`). [Bug Casebook](./references/locale-bug-casebook.md#cases)
 
-<table>
-  <tr>
-    <th width="50%">Before: <code>demo/broken.html</code> (exit 1)</th>
-    <th width="50%">After the fix: <code>demo/fixed.html</code> (exit 0)</th>
-  </tr>
-  <tr>
-    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="Broken demo page with four numbered defects: a clipped German button, overlapping badges, unresolved placeholders with a leaked key, and Arabic text rendered left to right"></a></td>
-    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="Fixed demo page at the same 1280×800 viewport: full German label, spaced badges, right-to-left Arabic, the CSS and HTML changes, and the re-run reporting 0 critical findings and exit 0"></a></td>
-  </tr>
-</table>
+<p><strong>Before: <code>demo/broken.html</code> (exit 1)</strong></p>
+
+<p><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="Broken demo page with four numbered defects: a clipped German button, overlapping badges, unresolved placeholders with a leaked key, and Arabic text rendered left to right"></a></p>
+
+<p><strong>After the fix: <code>demo/fixed.html</code> (exit 0)</strong></p>
+
+<p><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="Fixed demo page at the same 1280×800 viewport: full German label, spaced badges, right-to-left Arabic, the CSS and HTML changes, and the re-run reporting 0 critical findings and exit 0"></a></p>
 
 <sub>Click an image for full size. More cases: <a href="./references/locale-bug-casebook.md">Bug Casebook (22 broken/fixed pairs)</a> · <a href="./references/showcase.md">Showcase</a>.</sub>
 
@@ -200,7 +197,7 @@ Then check my web app in /path/to/my-web-app:
 
 | Resource | What you get |
 | --- | --- |
-| **Getting-started tutorial (2:30)** | [Watch MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN](./references/media/locale-qa-tutorial.en.srt) / [繁中](./references/media/locale-qa-tutorial.zh-TW.srt) |
+| **Getting-started tutorial (2:30)** | [Watch on the website](https://locale-qa.4yuying.tech/?lang=en#videos) · [MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN](./references/media/locale-qa-tutorial.en.srt) / [繁中](./references/media/locale-qa-tutorial.zh-TW.srt) |
 | **Showcase & media index** | [references/showcase.md](./references/showcase.md): videos, GIFs, annotated screenshots, gallery cards, diagrams, and where each asset lives |
 | **Bug Casebook (22 pairs)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md): `broken` vs `fixed` fixtures for `data`, `unicode`, `journey` and `a11y` |
 | **Scenario & IME guides** | [Scenario Doctors](./references/scenario-doctors.md) · [Minimal scenario JSON](./references/scenario-example.json) · [External app scenarios](./references/examples/external-app-scenarios.json) · [IME Doctor](./references/ime-doctor.md) |

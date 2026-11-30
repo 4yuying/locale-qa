@@ -26,9 +26,9 @@ Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建�
 
 為維持既有安裝與腳本相容，npm 套件名稱、CLI bin 與 skill ID 保留為 `locale-layout-qa`。需要 Node.js 22 以上。
 
-[![Locale QA 封面橫幅，右側並列真實的德文按鈕截斷紅框裁切圖（TEXT_TRUNCATED +108px，exit 1）與開發者修正後的通過畫面（0 critical，exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA 封面橫幅，右側並列真實的德文按鈕截斷紅框裁切圖（TEXT_TRUNCATED +108px，exit 1）與開發者修正後的通過畫面（0 critical，exit 0）](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/zh-TW/#videos)
 
-<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">觀看 42 秒介紹影片（MP4，1280×720）</a> · 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/zh-TW/#videos">在 Locale QA 網站觀看 42 秒介紹影片（含字幕）</a> · <a href="./references/media/locale-qa-intro.mp4">本 repo 的 MP4 檔</a>（GitHub 只提供下載，不會直接播放）· 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 能重現哪些實際問題
 
@@ -43,16 +43,13 @@ Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建�
 *Locale QA 負責提供結構化證據與相同條件重跑驗證，不會自動修改原始碼；畫面中的修正係由開發者或 coding agent 套用。*
 
 
-<table>
-  <tr>
-    <th width="50%">修正前：<code>demo/broken.html</code>（exit 1）</th>
-    <th width="50%">修正後：<code>demo/fixed.html</code>（exit 0）</th>
-  </tr>
-  <tr>
-    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="broken 示範頁標出四項缺陷：德文按鈕被截斷、徽章重疊、未替換的占位符與外露翻譯鍵、阿拉伯文以由左至右顯示"></a></td>
-    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="相同 1280×800 viewport 下的 fixed 示範頁：德文標籤完整、徽章有間距、阿拉伯文由右至左，以及 CSS／HTML 修改與重跑結果 0 critical、exit 0"></a></td>
-  </tr>
-</table>
+<p><strong>修正前：<code>demo/broken.html</code>（exit 1）</strong></p>
+
+<p><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="broken 示範頁標出四項缺陷：德文按鈕被截斷、徽章重疊、未替換的占位符與外露翻譯鍵、阿拉伯文以由左至右顯示"></a></p>
+
+<p><strong>修正後：<code>demo/fixed.html</code>（exit 0）</strong></p>
+
+<p><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="相同 1280×800 viewport 下的 fixed 示範頁：德文標籤完整、徽章有間距、阿拉伯文由右至左，以及 CSS／HTML 修改與重跑結果 0 critical、exit 0"></a></p>
 
 <sub>點圖可看原尺寸。更多案例：<a href="./references/locale-bug-casebook.md">問題案例庫（22 組 broken／fixed）</a> · <a href="./references/showcase.md">素材與展示索引</a>。</sub>
 

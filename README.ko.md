@@ -26,9 +26,9 @@ Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로�
 
 기존 설치와 스크립트 호환성을 위해 npm 패키지 이름, CLI 명령 이름, 스킬 ID는 `locale-layout-qa`를 유지합니다. Node.js 22 이상이 필요합니다.
 
-[![Locale QA 커버 배너: 독일어 버튼 잘림을 보여 주는 빨간 테두리 캡처(TEXT_TRUNCATED +108px, exit 1) 및 개발자 수정 후 통과 화면(0 critical, exit 0)](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA 커버 배너: 독일어 버튼 잘림을 보여 주는 빨간 테두리 캡처(TEXT_TRUNCATED +108px, exit 1) 및 개발자 수정 후 통과 화면(0 critical, exit 0)](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/ko/#videos)
 
-<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">42초 소개 영상(MP4, 1280×720)</a> · 자막: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/ko/#videos">Locale QA 웹사이트에서 42초 소개 영상 보기(자막 포함)</a> · <a href="./references/media/locale-qa-intro.mp4">저장소의 MP4 파일</a>(GitHub에서는 다운로드만 가능) · 자막: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 재현할 수 있는 문제
 
@@ -43,16 +43,13 @@ Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로�
 *Locale QA는 구조화된 증거를 보고하고 동일 조건으로 재검증하며 소스 코드를 자동 수정하지 않습니다. 위 화면의 수정은 개발자 또는 코딩 에이전트가 적용한 변경입니다.*
 
 
-<table>
-  <tr>
-    <th width="50%">수정 전: <code>demo/broken.html</code> (exit 1)</th>
-    <th width="50%">수정 후: <code>demo/fixed.html</code> (exit 0)</th>
-  </tr>
-  <tr>
-    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="번호가 붙은 결함 4개가 있는 broken 데모: 잘린 독일어 버튼, 겹친 배지, 치환되지 않은 플레이스홀더와 노출된 번역 키, 왼쪽에서 오른쪽으로 표시된 아랍어"></a></td>
-    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="같은 1280×800 뷰포트의 fixed 데모: 전체 독일어 레이블, 간격이 있는 배지, 오른쪽에서 왼쪽으로 표시된 아랍어, CSS/HTML 변경과 재실행 결과 0 critical, exit 0"></a></td>
-  </tr>
-</table>
+<p><strong>수정 전: <code>demo/broken.html</code> (exit 1)</strong></p>
+
+<p><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="번호가 붙은 결함 4개가 있는 broken 데모: 잘린 독일어 버튼, 겹친 배지, 치환되지 않은 플레이스홀더와 노출된 번역 키, 왼쪽에서 오른쪽으로 표시된 아랍어"></a></p>
+
+<p><strong>수정 후: <code>demo/fixed.html</code> (exit 0)</strong></p>
+
+<p><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="같은 1280×800 뷰포트의 fixed 데모: 전체 독일어 레이블, 간격이 있는 배지, 오른쪽에서 왼쪽으로 표시된 아랍어, CSS/HTML 변경과 재실행 결과 0 critical, exit 0"></a></p>
 
 <sub>이미지를 클릭하면 원본 크기로 볼 수 있습니다. 더 많은 사례: <a href="./references/locale-bug-casebook.md">결함 사례집(broken/fixed 22쌍)</a> · <a href="./references/showcase.md">쇼케이스</a></sub>
 

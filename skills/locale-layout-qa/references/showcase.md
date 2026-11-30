@@ -8,19 +8,19 @@ This gallery organizes Locale QA's product videos, looping demos, annotated scre
 
 ## Videos & Subtitles
 
-GitHub Markdown does not embed repository video files as players, so each video has a clickable poster or link to the MP4 in GitHub's file viewer, bilingual `.srt` subtitles, and a written walkthrough. If your browser does not play the MP4 inline, use **Download raw file** on that page.
+GitHub does not play repository video files: an MP4 link opens a file page with **View raw**, which downloads the file. To watch in the browser with subtitles, use the [video section of the Locale QA website](https://locale-qa.4yuying.tech/?lang=en#videos), which plays the same two videos with English and 繁體中文 caption tracks. Each video also has its MP4 in this repository, `.srt` subtitles, and a written walkthrough.
 
 ### 1. Product Intro Video (42s, 720p silent-first)
 
-[![Locale QA product cover linking to the 42-second intro video](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-cover.png)](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.mp4)
+[![Locale QA product cover. Click to watch the 42-second intro video on the Locale QA website.](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/?lang=en#videos)
 
-- **Watch / Download MP4:** [locale-qa-intro.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.mp4) (`1280×720`, 42s)
+- **Watch (with subtitles):** [Locale QA website](https://locale-qa.4yuying.tech/?lang=en#videos) · **Download MP4:** [locale-qa-intro.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.mp4) (`1280×720`, 42s)
 - **Subtitles:** [English (.srt)](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.zh-TW.srt)
 - **Covers:** Layout truncation & element crops (`broken.html` → `fixed.html`), synthetic IME composition check (`demo/ime.html`), and Unicode `api_readback` verification (`raw-roundtrip`).
 
 ### 2. Getting-Started Tutorial Video (2:30, 720p)
 
-- **Watch / Download MP4:** [locale-qa-tutorial.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) (`1280×720`, 2:30)
+- **Watch (with subtitles):** [Locale QA website](https://locale-qa.4yuying.tech/?lang=en#videos) · **Download MP4:** [locale-qa-tutorial.mp4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) (`1280×720`, 2:30)
 - **Subtitles:** [English (.srt)](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.en.srt) · [繁體中文 (.srt)](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.zh-TW.srt)
 - **Written Walkthrough (EN & 繁體中文):** [Getting-Started Tutorial Steps](./getting-started-tutorial.md)
 
