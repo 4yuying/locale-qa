@@ -214,7 +214,7 @@
                     ><span translate="no"
                       >https://github.com/4yuying/locale-qa.git</span
                     >을 <span translate="no">locale-qa</span>로 clone하고
-                    <span translate="no">locale-qa/SKILL.md</span>를 읽은 뒤
+                    <span translate="no">locale-qa/skills/locale-layout-qa/SKILL.md</span>를 읽은 뒤
                     <span translate="no"
                       >npm ci &amp;&amp; npx playwright install chromium</span
                     >을 실행하세요. <span translate="no">npm run serve:demo</span>로
@@ -249,7 +249,9 @@ npm run serve:demo</code></pre>
               <p class="caption">
                 Node.js 22 이상과 <code>git</code>이 필요합니다. 터미널 1을 열어 두세요(Linux/CI는
                 <code>--with-deps</code> 및 <code>fonts-noto-cjk</code> 포함). 패키지/CLI/스킬 ID는
-                <code>locale-layout-qa</code>를 유지합니다.
+                <code>locale-layout-qa</code>를 유지합니다. Agent Skill로 바로 설치하려면
+                <code>npx skills add 4yuying/locale-qa</code>를 실행한 뒤 <code>.agents/skills/locale-layout-qa</code>에서
+                <code>npm ci &amp;&amp; npx playwright install chromium</code>을 실행하세요.
               </p>
             </details>
 
@@ -1373,7 +1375,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
             href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
             >결함 사례집</a
           >
-          <a href="https://github.com/4yuying/locale-qa/blob/main/SKILL.md"
+          <a href="https://github.com/4yuying/locale-qa/blob/main/skills/locale-layout-qa/SKILL.md"
             >SKILL.md</a
           >
           <a href="https://github.com/4yuying/locale-qa/blob/main/LICENSE"

@@ -197,7 +197,7 @@
                       >https://github.com/4yuying/locale-qa.git</span
                     >
                     into <span translate="no">locale-qa</span>, read
-                    <span translate="no">locale-qa/SKILL.md</span>, run
+                    <span translate="no">locale-qa/skills/locale-layout-qa/SKILL.md</span>, run
                     <span translate="no"
                       >npm ci &amp;&amp; npx playwright install chromium</span
                     >, start <span translate="no">npm run serve:demo</span>, run
@@ -235,7 +235,10 @@ npm run serve:demo</code></pre>
                 (on Linux/CI, use
                 <code>npx playwright install --with-deps chromium</code> and
                 <code>fonts-noto-cjk</code>). Package/CLI/skill ID remain
-                <code>locale-layout-qa</code>.
+                <code>locale-layout-qa</code>. Or install directly as an Agent Skill:
+                <code>npx skills add 4yuying/locale-qa</code>, then run
+                <code>npm ci &amp;&amp; npx playwright install chromium</code> inside
+                <code>.agents/skills/locale-layout-qa</code>.
               </p>
             </details>
 
@@ -1787,7 +1790,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
             href="https://github.com/4yuying/locale-qa/blob/main/references/locale-bug-casebook.md"
             >Bug Casebook</a
           >
-          <a href="https://github.com/4yuying/locale-qa/blob/main/SKILL.md"
+          <a href="https://github.com/4yuying/locale-qa/blob/main/skills/locale-layout-qa/SKILL.md"
             >SKILL.md</a
           >
           <a href="https://github.com/4yuying/locale-qa/blob/main/LICENSE"

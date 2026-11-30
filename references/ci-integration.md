@@ -87,10 +87,17 @@ After fixing defects in your application, re-run the **exact same command** and 
 
 ## 2. Use with a coding agent
 
-Locale QA currently ships its agent instructions directly in [`SKILL.md`](../SKILL.md) (no separate skill-manager install command is required or assumed).
+Locale QA ships an [Agent Skills](https://agentskills.io/specification)-compliant skill in [`skills/locale-layout-qa/SKILL.md`](../skills/locale-layout-qa/SKILL.md). You can either install it directly with the official `skills` CLI:
+
+```bash
+npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
+```
+
+or point your coding agent directly to a cloned `locale-qa` checkout:
 
 1. Give your agent:
-   - The path to your `locale-qa` checkout and its [`SKILL.md`](../SKILL.md).
+   - The path to your `locale-qa` checkout and its [`skills/locale-layout-qa/SKILL.md`](../skills/locale-layout-qa/SKILL.md).
    - Your application directory, start command (or already-running loopback URL), and any `qa/scenarios.json` or `qa/ime.json`.
 2. Always invoke `--json` in a way that keeps stdout pure JSON:
    - **From any directory (recommended):** `node /path/to/locale-qa/scripts/run-qa.js --url ... --json`
@@ -104,7 +111,7 @@ Locale QA currently ships its agent instructions directly in [`SKILL.md`](../SKI
 ### Copy-paste prompt for a coding agent
 
 ```text
-Read /path/to/locale-qa/SKILL.md first.
+Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.
 Then audit my web app in /path/to/my-web-app:
 1. Verify that my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data if needed).
 2. Run Locale QA from /path/to/my-web-app using:

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!-- Intentionally missing lang attribute -->
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Broken Multilingual UI Demo</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      max-width: 640px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    /* Defect 1: Fixed-width German CTA overflows & clips */
+    .btn-de {
+      width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 10px 12px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    /* Defect 2: Legacy CJK serif font fallback */
+    .cjk-block {
+      margin-top: 16px;
+      font-family: "PMingLiU", "SimSun", sans-serif;
+      font-size: 16px;
+    }
+    /* Defect 3: Sibling AABB collision via negative margin */
+    .badge-row {
+      margin-top: 16px;
+      display: flex;
+    }
+    .badge-a {
+      padding: 6px 12px;
+      background: #dbeafe;
+      border-radius: 6px;
+    }
+    .badge-b {
+      margin-left: -24px;
+      padding: 6px 12px;
+      background: #fee2e2;
+      border-radius: 6px;
+    }
+    /* Defect 4: Arabic text without dir="rtl" */
+    .ar-block {
+      margin-top: 16px;
+      padding: 12px;
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Multilingual Checkout Demo (Broken)</h1>
+
+    <!-- Unresolved placeholder -->
+    <p class="greeting">Welcome back, {userName}! You have {{unreadCount}} notifications.</p>
+
+    <!-- Overflowing German button -->
+    <button class="btn-de">Datenschutzeinstellungen verwalten</button>
+
+    <!-- Leaked raw i18n key -->
+    <p class="leaked">billing.upgrade.cta</p>
+
+    <!-- Unintended CJK serif fallback -->
+    <p class="cjk-block">繁體中文介面不應該意外退回細明體顯示，這會嚴重破壞現代無襯線排版。</p>
+
+    <!-- Colliding siblings -->
+    <div class="badge-row">
+      <span class="badge-a">Pro Plan</span>
+      <span class="badge-b">20% Off</span>
+    </div>
+
+    <!-- Missing dir="rtl" -->
+    <div class="ar-block">مرحباً بك في لوحة التحكم متعددة اللغات</div>
+  </main>
+</body>
+</html>

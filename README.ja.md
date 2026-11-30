@@ -68,7 +68,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json` を実行してください。別ディレクトリ実行、コーディングエージェント向けプロンプト（`SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
+自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json` を実行してください。Codex・Claude Code などの Agent Skills 対応エージェントへは `npx skills add 4yuying/locale-qa` でスキルを導入し、`.agents/skills/locale-layout-qa` 内で `npm ci && npx playwright install chromium` を 1 回実行できます。別ディレクトリ実行、コーディングエージェント向けプロンプト（`skills/locale-layout-qa/SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
 
 ---
 
@@ -100,7 +100,7 @@ URL のみの指定では読み取り専用の**ページチェック**（複数
 | **ビジュアルショーケースと素材一覧** | [references/showcase.md](./references/showcase.md) — 注釈付き前後スクリーンショット、Unicode 読み戻し GIF、各種図表 |
 | **不具合事例集（22 組）** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — `data`・`unicode`・`journey`・`a11y` の故障版／修正版ペア |
 | **シナリオ & IME ガイド** | [シナリオガイド](./references/scenario-doctors.md) · [最小設定例](./references/scenario-example.json) · [IME ガイド](./references/ime-doctor.md) |
-| **エージェント向けスキル & CLI 一覧** | [SKILL.md](./SKILL.md) — 修正ループ手順と [CLI オプション一覧](./SKILL.md#cli-options--exit-codes) |
+| **エージェント向けスキル & CLI 一覧** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) — 修正ループ手順と [CLI オプション一覧](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
 
 ---
 

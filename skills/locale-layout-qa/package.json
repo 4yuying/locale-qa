@@ -1,0 +1,45 @@
+{
+  "name": "locale-layout-qa",
+  "version": "1.0.0",
+  "description": "Multilingual web testing for developers and coding agents.",
+  "type": "module",
+  "bin": {
+    "locale-layout-qa": "./scripts/run-qa.js"
+  },
+  "scripts": {
+    "qa": "node scripts/run-qa.js",
+    "serve:demo": "node scripts/serve-demo.js",
+    "sync:skill": "node scripts/sync-skill.js",
+    "check:skill": "node scripts/sync-skill.js --check",
+    "test": "npm run check:skill && npm run test:demo && npm run test:ime && npm run test:scenarios",
+    "test:demo": "node scripts/test-demo.js && node --test scripts/test-runner.js",
+    "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js",
+    "test:scenarios": "node --test scripts/test-doctor-*.js scripts/test-scenarios.js"
+  },
+  "keywords": [
+    "agent-skill",
+    "i18n",
+    "l10n",
+    "layout-qa",
+    "playwright",
+    "cdp",
+    "cjk",
+    "ime",
+    "rtl",
+    "pseudo-localization"
+  ],
+  "author": "clark970417-eng",
+  "license": "MIT",
+  "dependencies": {
+    "@babel/parser": "7.29.14",
+    "@babel/traverse": "7.29.14",
+    "playwright": "^1.50.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/4yuying/locale-qa.git"
+  },
+  "bugs": {
+    "url": "https://github.com/4yuying/locale-qa/issues"
+  }
+}

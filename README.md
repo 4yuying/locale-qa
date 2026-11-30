@@ -117,7 +117,16 @@ See [Using Locale QA on Your Own App, with Coding Agents, and in CI](./reference
 
 ## Use with a coding agent
 
-Locale QA ships its agent instructions directly in [`SKILL.md`](./SKILL.md) (no separate skill-manager install command is required). Point your coding agent to `/path/to/locale-qa/SKILL.md` and your target app directory.
+Install the `locale-layout-qa` Agent Skill into your project (works with Codex, Claude Code, Cursor, Antigravity, GitHub Copilot, and other [Agent Skills](https://agentskills.io/specification)-compatible agents), then install its local Node/Playwright dependencies once:
+
+```bash
+npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
+```
+
+*(On Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`.)*
+
+You can also use a cloned `locale-qa/` checkout directly by pointing your coding agent to [`skills/locale-layout-qa/SKILL.md`](./skills/locale-layout-qa/SKILL.md) and your target app directory.
 
 For machine-readable JSON on stdout, always invoke Node directly or use npm's `--silent` flag so no npm command banner is mixed into stdout:
 
@@ -132,7 +141,7 @@ npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x
 Copy this prompt into your coding agent (replacing the paths and URL with yours):
 
 ```text
-Read /path/to/locale-qa/SKILL.md first.
+Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.
 Then check my web app in /path/to/my-web-app:
 1. Confirm my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data).
 2. Choose appropriate checks and run Locale QA from /path/to/my-web-app with pure JSON output:
@@ -174,7 +183,7 @@ A bare `--url` runs read-only **page checks** (including multi-locale matrices v
 | **Bug Casebook (22 paired cases)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md) — reproducible `broken` vs. `fixed` fixtures across `data`, `unicode`, `journey`, and `a11y` |
 | **Scenario & IME Guides** | [Scenario Doctors guide](./references/scenario-doctors.md) · [Minimal scenario JSON](./references/scenario-example.json) · [External app scenario JSON](./references/examples/external-app-scenarios.json) · [IME Doctor guide](./references/ime-doctor.md) |
 | **Own App, Agent & User CI Guide** | [references/ci-integration.md](./references/ci-integration.md) · [User GitHub Actions workflow example](./references/examples/user-ci-locale-qa.yml) |
-| **Coding Agent Skill & CLI Reference** | [SKILL.md](./SKILL.md) — closed-loop agent repair protocol and full [CLI options table](./SKILL.md#cli-options--exit-codes) |
+| **Coding Agent Skill & CLI Reference** | [skills/locale-layout-qa/SKILL.md](./skills/locale-layout-qa/SKILL.md) — closed-loop agent repair protocol and full [CLI options table](./skills/locale-layout-qa/SKILL.md#cli-options--exit-codes) |
 
 ---
 

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unicode &amp; Form Doctor | Locale QA Casebook</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+    form { display: grid; gap: .8rem; margin-block: 1rem; }
+    input, textarea, select, button { box-sizing: border-box; font: inherit; max-width: 100%; padding: .4rem; }
+    input, textarea, select { display: block; width: min(100%, 32rem); }
+    button { justify-self: start; }
+    output { overflow-wrap: anywhere; }
+    [hidden] { display: none !important; }
+  </style>
+  <script type="module" src="/casebook-unicode.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Unicode &amp; Form Doctor</h1>
+    <p id="case-description"></p>
+    <p id="ready" role="status">Loading</p>
+    <section id="text-case" hidden>
+      <form id="text-form">
+        <label for="text">Text</label>
+        <textarea id="text" rows="3" required></textarea>
+        <button id="save-text" type="submit">Save text</button>
+      </form>
+    </section>
+    <section id="tag-case" hidden>
+      <form id="tag-form">
+        <label for="tag">Tag</label>
+        <input id="tag" type="text" required>
+        <button id="add-tag" type="submit">Add tag</button>
+      </form>
+      <form id="search-form">
+        <label for="query">Search</label>
+        <input id="query" type="search">
+        <button id="search" type="submit">Search</button>
+      </form>
+      <p>Matching record IDs <output id="result-ids" for="query">[]</output></p>
+      <p>Saved tags <output id="saved-tag-count" for="tag">0</output></p>
+      <p>Add attempts completed <output id="tag-attempts" for="tag">0</output></p>
+    </section>
+    <section id="name-case" hidden>
+      <form id="name-form">
+        <label for="display-name">Full name</label>
+        <input id="display-name" type="text" required>
+        <button id="save-name" type="submit">Save name</button>
+      </form>
+    </section>
+    <section id="phone-case" hidden>
+      <form id="phone-form">
+        <label for="phone">United Kingdom phone number</label>
+        <input id="phone" type="tel" required>
+        <button id="save-phone" type="submit">Save phone number</button>
+      </form>
+    </section>
+    <section id="address-case" hidden>
+      <form id="address-form">
+        <label for="country">Address country</label>
+        <select id="country">
+          <option value="US">United States</option>
+          <option value="HK">Hong Kong</option>
+        </select>
+        <label for="line-one">Street address</label>
+        <input id="line-one" type="text" required>
+        <label for="postal">Postal code</label>
+        <input id="postal" type="text" required>
+        <button id="save-address" type="submit">Save address</button>
+      </form>
+    </section>
+    <p role="status"><output id="status">Idle</output></p>
+    <p>Last API response <output id="http-status">—</output></p>
+  </main>
+</body>
+</html>
