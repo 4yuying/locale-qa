@@ -46,10 +46,12 @@ node .agents/skills/locale-layout-qa/scripts/run-qa.js \
   --locale-mode query \
   --locale-param lang \
   --viewports "1280x800,390x844" \
-  --ready-selector "#app-ready" \
   --crop-dir "./qa-crops" \
   --out "./qa-report.json" \
   --json
+
+# Optional: add --ready-selector "<CSS>" only when the app renders that element after
+# translations load. Never invent a selector; a selector that never appears exits 2.
 
 # +35% pseudo-localization stress test
 node .agents/skills/locale-layout-qa/scripts/run-qa.js \
@@ -63,7 +65,7 @@ node .agents/skills/locale-layout-qa/scripts/run-qa.js \
 
 Follow this exact priority order when fixing issues reported by `run-qa.js`:
 
-1. **Run the Probe & Read Gate, Execution Errors, Coverage, and Issues First**: Execute `scripts/run-qa.js --json` and inspect `gate` (`status`, `exitCode`, `reason`), `executionErrors[]` (including uncaught JS `kind: "pageerror"` exceptions captured during navigation, readiness, and probe execution), `localeCoverage` / `ime.coverage` / `scenarios.coverage`, and `issues[]` (`LLQA-001`, `pixelBudget`, `recommendation`). Fix execution errors and uncaught page exceptions before layout tuning; ordinary `console.error()` logs do not trigger `execution_error`, and the page-error window covers only navigation, readiness, and probes (not arbitrary errors after the check completes). Only open `issue.cropPath` when DOM metrics alone are ambiguous.
+1. **Run the Probe & Read Gate, Execution Errors, Coverage, and Issues First**: Execute `scripts/run-qa.js --json` and inspect `gate` (`status`, `exitCode`, `reason`), `executionErrors[]` (including uncaught JS `kind: "pageerror"` exceptions captured during navigation, readiness, and probe execution), `localeCoverage` / `ime.coverage` / `scenarios.coverage`, and `issues[]` (`LLQA-001`, `pixelBudget`, `recommendation`). Fix execution errors and uncaught page exceptions before layout tuning; ordinary `console.error()` logs do not trigger `execution_error`, and the page-error window covers navigation, readiness, probes, IME runs, and scenario setup, steps and cleanup (not arbitrary errors after the check completes). An uncaught page error is always exit `2`, even when assertions also failed, under `--fail-on none`, or with `--ignore-code`; findings established before it stay in `issues[]`. Only open `issue.cropPath` when DOM metrics alone are ambiguous.
 2. **Fix Defensive CSS First** (`geometry` issues):
    - Replace fixed `width` / `height` on text containers with `min-width` / `min-height` or `fit-content`.
    - Allow wrapping (`white-space: normal; overflow-wrap: anywhere;`) or flex wrapping (`flex-wrap: wrap; gap: ...`).

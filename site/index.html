@@ -170,9 +170,75 @@
           </div>
 
           <div class="home-setup" id="install">
+            <h2>Install &amp; run your first check</h2>
+            <p class="install-intro">Choose one method. <strong>A</strong> installs the Agent Skill into your own app. <strong>B</strong> clones the full repository with the built-in demo, the 22-pair Casebook and the regression tests.</p>
+
+            <h3 class="install-method" id="install-skill">Method A — Install as an Agent Skill</h3>
             <div class="home-setup-agent">
-              <h2>Install &amp; run your first check</h2>
               <p>Copy this into your coding agent:</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >Your coding agent
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-prompt"
+                    aria-label="Copy Agent Skill setup prompt"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="skill-install-prompt">In this application's root, run <span translate="no">npx skills add 4yuying/locale-qa</span>. Find where the <span translate="no">locale-layout-qa</span> skill was installed (often <span translate="no">.agents/skills/locale-layout-qa</span>), run <span translate="no">npm ci &amp;&amp; npx playwright install chromium</span> there, and read its <span translate="no">SKILL.md</span>. Back in the application root, with my test server at <span translate="no">http://127.0.0.1:3000</span>, run <span translate="no">node &lt;skill-dir&gt;/scripts/run-qa.js --url http://127.0.0.1:3000 --crop-dir qa-artifacts/crops --out qa-artifacts/qa-report.json --json</span>, report the exit code, gate, coverage and issues, fix root causes without weakening checks, and re-run the same command.</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+            <div class="home-setup-command install-skill-steps">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>1 · Install (in your application root)</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-command"
+                    aria-label="Copy Agent Skill install commands"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre><code id="skill-install-command">npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa
+npm ci
+npx playwright install chromium</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>2 · Run (back in your application root)</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-run-command"
+                    aria-label="Copy Agent Skill run command"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <pre><code id="skill-run-command">node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json</code></pre>
+              </div>
+              <p class="caption">Installation paths can differ by agent, installation scope and installer version; use the directory the installer reports. Reports and crops land in your application directory when you pass <code>--out</code> and <code>--crop-dir</code>. The installed bundle contains the CLI and demo only, so use Method B if you want to run <code>npm test</code>. On Linux or CI, run <code>npx playwright install --with-deps chromium</code> and <code>sudo apt-get install -y fonts-noto-cjk</code>: Chromium needs its system libraries, and without a CJK sans-serif font, Chinese, Japanese and Korean text falls back to other fonts and font checks report that fallback.</p>
+            </div>
+
+            <h3 class="install-method" id="install-clone">Method B — Clone the repository</h3>
+            <div class="home-setup-agent">
+              <p>Or copy this into your coding agent:</p>
               <div class="agent-terminal">
                 <div class="terminal-header">
                   <span class="terminal-title">
@@ -235,11 +301,7 @@ npm run serve:demo</code></pre>
                 (on Linux/CI, use
                 <code>npx playwright install --with-deps chromium</code> and
                 <code>fonts-noto-cjk</code>). Package/CLI/skill ID remain
-                <code>locale-layout-qa</code>. Or install directly as an Agent Skill:
-                <code>npx skills add 4yuying/locale-qa</code>, then run
-                <code>npm ci &amp;&amp; npx playwright install chromium</code> inside
-                <code>.agents/skills/locale-layout-qa</code>.
-              </p>
+                <code>locale-layout-qa</code>. </p>
             </details>
 
             <details class="home-install-options" open>
@@ -281,7 +343,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                   folder, run
                   <code
                     >node /path/to/locale-qa/scripts/run-qa.js --url
-                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                    http://127.0.0.1:3000</code
                   >.
                 </li>
               </ol>
@@ -814,9 +876,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  Live browser measurement using actual
-                  <code>clientWidth</code> and <code>scrollWidth</code>—the same
-                  geometry Locale QA inspects via Playwright.
+                  Interactive illustration measured in your own browser using actual <code>clientWidth</code> and <code>scrollWidth</code>, the same geometry Locale QA inspects via Playwright. It is not a Locale QA run; run the CLI to produce real reports.
                 </figcaption>
               </figure>
             </div>
@@ -1089,9 +1149,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  Interactive model of Locale QA's
-                  <code>raw-roundtrip</code>, <code>grapheme-limit</code>, and
-                  <code>nfc-storage</code> Casebook assertions.
+                  Interactive illustration: the POST, HTTP 200 and read-back here use predefined demonstration data, and no network request is sent. This interactive illustration demonstrates the Casebook workflow of Locale QA's <code>raw-roundtrip</code>, <code>grapheme-limit</code> and <code>nfc-storage</code> assertions. Run the CLI Casebook (<code>--casebook broken --case raw-roundtrip</code>) to reproduce the actual API round-trip verification.
                 </figcaption>
               </figure>
             </div>
@@ -1659,8 +1717,9 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                   </p>
                 </div>
                 <p class="caption">
-                  Add <code>--ready-selector '#app-ready'</code> if translations
-                  load asynchronously.
+                  Optional: if translations load asynchronously, add
+                  <code>--ready-selector '&lt;CSS&gt;'</code> with an element
+                  your app actually renders once it is ready.
                 </p>
               </div>
 

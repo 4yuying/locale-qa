@@ -382,19 +382,10 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
     result.reason = compactError(error);
     if (current) result.steps.push({ ...current, ...error?.observation, outcome, detail: result.reason });
   } finally {
-    state?.page?.off('pageerror', onPageError);
-    if (pageErrors.length) {
-      result.pageErrors = pageErrors;
-      if (outcome === 'passed' || outcome === 'needs_review') {
-        outcome = 'execution_error';
-        const first = pageErrors[0];
-        const where = first.step != null ? `step ${first.step}` : first.phase;
-        result.reason = `The page threw an uncaught error during ${where}: ${first.message}`;
-      }
-    }
     if (state) {
       for (const [index, step] of (scenario.cleanup ?? []).entries()) {
         const row = { index: index + 1, op: step.op };
+        current = { phase: 'cleanup', index: index + 1 };
         try {
           result.cleanup.push({ ...row, outcome: 'passed', ...await act(state, step, step.timeoutMs ?? timeoutMs) });
         } catch (error) {
@@ -402,9 +393,22 @@ export async function runScenarioJob({ browser, browserError, openContext, scena
           result.cleanup.push({ ...row, outcome, detail: compactError(error) });
         }
       }
+      state.page?.off('pageerror', onPageError);
       try { await state.context.close(); } catch (error) {
         outcome = 'execution_error';
         result.reason = compactError(error);
+      }
+    }
+    // An uncaught page error makes the run incomplete whatever the assertions
+    // found. Failed assertion rows stay in result.steps and remain findings.
+    if (pageErrors.length) {
+      result.pageErrors = pageErrors;
+      if (outcome !== 'execution_error') {
+        if (outcome !== 'passed') result.assertionOutcome = outcome;
+        outcome = 'execution_error';
+        const first = pageErrors[0];
+        const where = first.phase === 'cleanup' ? `cleanup step ${first.step}` : first.step != null ? `step ${first.step}` : first.phase;
+        result.reason = `The page threw an uncaught error during ${where}: ${first.message}`;
       }
     }
   }

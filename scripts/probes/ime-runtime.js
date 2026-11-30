@@ -415,7 +415,10 @@ export async function runImeScenario(page, scenario) {
     page.off('pageerror', onPageError);
     if (pageErrors.length) {
       result.pageErrors = pageErrors;
-      if (result.outcome === 'passed' || result.outcome === 'needs-review') {
+      // A page error makes the run incomplete regardless of the checkpoints.
+      // Mismatched checkpoints stay in result.actual and remain findings.
+      if (result.outcome !== 'execution-error') {
+        if (result.outcome !== 'passed') result.assertionOutcome = result.outcome;
         result.outcome = 'execution-error';
         result.reason = `The page threw during ${pageErrors[0].phase}: ${pageErrors[0].message}`;
       }

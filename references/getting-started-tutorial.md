@@ -131,18 +131,19 @@ Configure scenarios for your own app using:
 
 ### Step 7 — Audit your own app, connect a coding agent, or add CI
 
-Keep `locale-qa/` installed once and run `scripts/run-qa.js` directly from **your own application directory** (add `--ready-selector '#app-ready'` if translations load asynchronously):
+Keep `locale-qa/` installed once and run `scripts/run-qa.js` directly from **your own application directory**. You do not need to change your app first:
 
 ```bash
 # Run from your application directory while your local dev server runs in another terminal
 node /path/to/locale-qa/scripts/run-qa.js \
   --url http://127.0.0.1:3000 \
   --viewports 1280x800,390x844 \
-  --ready-selector '#app-ready' \
   --out ./qa-report.json
 ```
 
-Exit code `0` means the configured gates passed in Chromium — not that every scenario or OS-level behavior was verified. Always inspect `localeCoverage`, `ime.coverage`, or `scenarios.coverage`, and manually verify native OS IMEs, screen readers (VoiceOver/NVDA/JAWS), and non-Chromium browsers (Safari/Firefox) where applicable.
+`--ready-selector '<CSS>'` is optional. Add it only if translations load asynchronously, and only with a selector that already exists in your app once it is ready.
+
+Exit code `0` means no blocking findings and no missing required coverage in Chromium — not that every check ran, every scenario or OS-level behavior was verified, or that no bugs exist. Exit `1` means blocking findings or missing required coverage; exit `2` means a configuration or execution error. Always inspect `localeCoverage`, `ime.coverage`, or `scenarios.coverage`, and manually verify native OS IMEs, screen readers (VoiceOver/NVDA/JAWS), and non-Chromium browsers (Safari/Firefox) where applicable.
 
 For separate-repo config resolution, coding-agent prompts, and a copyable GitHub Actions workflow, see [references/ci-integration.md](./ci-integration.md) and [references/examples/user-ci-locale-qa.yml](./examples/user-ci-locale-qa.yml).
 
@@ -232,6 +233,6 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 ### 步驟 7：檢查自己的網站、交給 Coding Agent 與接入 CI
 
-將 `locale-qa/` 安裝好一次後，直接在**你自己的專案目錄**執行 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewports 1280x800,390x844 --ready-selector '#app-ready' --out ./qa-report.json`。請留意：結束碼 `0` 僅表示在 Chromium 中已設定的檢查通過，不等於所有能力已完成驗證；原生作業系統輸入法、螢幕閱讀器（VoiceOver／NVDA／JAWS）與非 Chromium 瀏覽器（Safari／Firefox）仍須另行人工確認。
+將 `locale-qa/` 安裝好一次後，直接在**你自己的專案目錄**執行 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewports 1280x800,390x844 --out ./qa-report.json`（不需先修改網站；`--ready-selector` 為選用，只在翻譯非同期載入時指定網站中實際存在的元素）。請留意：結束碼 `0` 僅表示在 Chromium 中已設定的檢查通過，不等於所有能力已完成驗證；原生作業系統輸入法、螢幕閱讀器（VoiceOver／NVDA／JAWS）與非 Chromium 瀏覽器（Safari／Firefox）仍須另行人工確認。
 
 跨專案路徑解析、Coding Agent 提示詞與 GitHub Actions 接入範例，請參閱 [references/ci-integration.md](./ci-integration.md) 與 [references/examples/user-ci-locale-qa.yml](./examples/user-ci-locale-qa.yml)。

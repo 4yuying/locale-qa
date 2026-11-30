@@ -189,9 +189,75 @@
           </div>
 
           <div class="home-setup" id="install">
+            <h2>インストールと初回テスト</h2>
+            <p class="install-intro">どちらか一方を選んでください。<strong>A</strong> は自分のアプリに Agent Skill を導入します。<strong>B</strong> は内蔵デモ、22 組の Casebook、回帰テストを含むリポジトリ全体をクローンします。</p>
+
+            <h3 class="install-method" id="install-skill">方法 A — Agent Skill として導入</h3>
             <div class="home-setup-agent">
-              <h2>インストールと初回テスト</h2>
-              <p>コーディングエージェントにこのまま貼り付けて使えます：</p>
+              <p>このプロンプトをコーディングエージェントに貼り付けてください：</p>
+              <div class="agent-terminal">
+                <div class="terminal-header">
+                  <span class="terminal-title">
+                    <span class="terminal-dots" aria-hidden="true"
+                      ><i></i><i></i><i></i></span
+                    >コーディングエージェント
+                  </span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-prompt"
+                    aria-label="Agent Skill 導入プロンプトをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <p class="terminal-prompt">
+                  <span class="prompt-symbol" aria-hidden="true">›</span
+                  ><span id="skill-install-prompt">このアプリのルートで <span translate="no">npx skills add 4yuying/locale-qa</span> を実行してください。<span translate="no">locale-layout-qa</span> スキルが実際に導入された場所（多くは <span translate="no">.agents/skills/locale-layout-qa</span>）を確認し、そこで <span translate="no">npm ci &amp;&amp; npx playwright install chromium</span> を実行して <span translate="no">SKILL.md</span> を読んでください。アプリのルートに戻り、テストサーバーが <span translate="no">http://127.0.0.1:3000</span> で動いている状態で <span translate="no">node &lt;skill-dir&gt;/scripts/run-qa.js --url http://127.0.0.1:3000 --crop-dir qa-artifacts/crops --out qa-artifacts/qa-report.json --json</span> を実行し、終了コード・gate・カバレッジ・指摘を報告し、チェックを弱めずに根本原因を修正して、同じコマンドで再実行してください。</span
+                  ><span class="terminal-cursor" aria-hidden="true"></span>
+                </p>
+              </div>
+            </div>
+            <div class="home-setup-command install-skill-steps">
+              <div class="code-block">
+                <div class="code-header">
+                  <span>1 · 導入（アプリのルートで）</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-install-command"
+                    aria-label="Agent Skill の導入コマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <pre><code id="skill-install-command">npx skills add 4yuying/locale-qa
+cd .agents/skills/locale-layout-qa
+npm ci
+npx playwright install chromium</code></pre>
+              </div>
+              <div class="code-block">
+                <div class="code-header">
+                  <span>2 · 実行（アプリのルートに戻って）</span>
+                  <button
+                    class="copy-button"
+                    type="button"
+                    data-copy="skill-run-command"
+                    aria-label="Agent Skill の実行コマンドをコピー"
+                  >
+                    コピー
+                  </button>
+                </div>
+                <pre><code id="skill-run-command">node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json</code></pre>
+              </div>
+              <p class="caption">導入先のパスはエージェント、導入スコープ、インストーラーのバージョンによって異なる場合があります。インストーラーが示す実際のディレクトリを使ってください。<code>--out</code> と <code>--crop-dir</code> を指定すると、レポートと切り抜き画像はアプリのディレクトリに保存されます。導入されるスキルには CLI とデモのみが含まれるため、<code>npm test</code> を実行する場合は方法 B を使ってください。 Linux や CI では <code>npx playwright install --with-deps chromium</code> と <code>sudo apt-get install -y fonts-noto-cjk</code> を実行してください。Chromium にはシステムライブラリが必要です。CJK のゴシック体フォントがないと中国語・日本語・韓国語が別のフォントで表示され、フォントチェックがその代替を報告します。</p>
+            </div>
+
+            <h3 class="install-method" id="install-clone">方法 B — リポジトリをクローン</h3>
+            <div class="home-setup-agent">
+              <p>またはこのプロンプトをコーディングエージェントに貼り付けます：</p>
               <div class="agent-terminal">
                 <div class="terminal-header">
                   <span class="terminal-title">
@@ -252,10 +318,7 @@ npm run serve:demo</code></pre>
               <p class="caption">
                 Node.js 22 以降と <code>git</code> が必要です。ターミナル 1 は開いたままにしてください（Linux／CI は
                 <code>--with-deps</code> と <code>fonts-noto-cjk</code>）。パッケージ／CLI／スキル名は
-                <code>locale-layout-qa</code> を維持しています。Agent Skill として直接導入する場合は
-                <code>npx skills add 4yuying/locale-qa</code> を実行し、<code>.agents/skills/locale-layout-qa</code> 内で
-                <code>npm ci &amp;&amp; npx playwright install chromium</code> を実行してください。
-              </p>
+                <code>locale-layout-qa</code> を維持しています。</p>
             </details>
 
             <details class="home-install-options" open>
@@ -292,7 +355,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                   <strong>自分のアプリを検査：</strong>自分のアプリ側ディレクトリから
                   <code
                     >node /path/to/locale-qa/scripts/run-qa.js --url
-                    http://127.0.0.1:3000 --ready-selector '#app-ready'</code
+                    http://127.0.0.1:3000</code
                   >
                   を実行します。
                 </li>
@@ -761,8 +824,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 </div>
 
                 <figcaption>
-                  ブラウザ自身の <code>clientWidth</code> と <code>scrollWidth</code>
-                  を実測しています（Locale QA が Playwright 上で実行する判定と同じ仕組み）。
+                  インタラクティブな図解：お使いのブラウザで実際の <code>clientWidth</code> と <code>scrollWidth</code> を測定しています（Locale QA が Playwright で調べる判定と同じ仕組み）。Locale QA の実行結果ではありません。実際のレポートは CLI で生成してください。
                 </figcaption>
               </figure>
             </div>
@@ -954,8 +1016,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
                 <div class="lab-readout" data-rt-status role="status">送信待ちです。</div>
 
                 <figcaption>
-                  Locale QA の <code>raw-roundtrip</code>・<code>grapheme-limit</code>・<code>nfc-storage</code>
-                  事例集アサーションの対話モデル。
+                  インタラクティブな図解：ここでの POST、HTTP 200、読み戻しはあらかじめ用意したデモデータを使っており、ネットワークリクエストは送信されません。この図解は Locale QA の <code>raw-roundtrip</code>・<code>grapheme-limit</code>・<code>nfc-storage</code> 事例集アサーションの流れを示します。実際の API 往復検証は CLI の事例集（<code>--casebook broken --case raw-roundtrip</code>）で再現してください。
                 </figcaption>
               </figure>
             </div>

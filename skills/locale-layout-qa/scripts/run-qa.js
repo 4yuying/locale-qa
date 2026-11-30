@@ -139,8 +139,12 @@ Options:
   --locale-param <NAME>      Query param, cookie, or localStorage key (default: lang)
   --viewports <WxH,...>      Comma-separated viewports (default: 1280x800,390x844)
   --pseudo-loc, --pseudo     Inject +35% pseudo-localization text expansion (page checks run once per
-                             viewport; --locales still applies to IME and scenario jobs)
-  --ready-selector <CSS>     Wait up to 10 s for the first visible match before page probes
+                             viewport; --locales still expands Synthetic IME jobs)
+Locale matrix: page checks run per locale x viewport; Synthetic IME runs per locale x viewport;
+Scenario Doctors (data, unicode, journey, a11y) run once per scenario x viewport in the
+scenario's own "environment" (--locales does not expand them).
+  --ready-selector <CSS>     Optional. Wait up to 10 s for the first visible match before page probes.
+                             Use only a selector that exists in your app; omit it otherwise
   --wait-ms <MS>             Extra page settle delay before waiting for fonts (0-30000, default: 150)
   --concurrency <N>          Parallel browser contexts for matrix runs (1-8, default: 2)
   --ignore-selector <CSS>    CSS selector to exclude from geometry checks
@@ -153,9 +157,10 @@ Options:
   --fail-on <LEVEL>          Exit non-zero on: critical | warning | none (default: critical)
 
 Exit codes:
-  0  Gate passed. Read "Checks run" (JSON: checks, gate.coverage) to see what was actually checked;
-     gate.coverage "partial" names modules that were not configured, skipped or need manual review.
-  1  Findings met --fail-on, or --require-coverage / IME requiredCoverage was not met.
+  0  No blocking findings and no missing required coverage. This is not proof that every check ran
+     or that no bugs exist: read "Checks run" (JSON: checks, gate.coverage); "partial" names modules
+     that were not configured, skipped, unsupported or need manual review.
+  1  Blocking findings (--fail-on), or --require-coverage / IME requiredCoverage was not met.
   2  CLI or config error, browser/network failure, or an uncaught page error (never hidden by --fail-on none).`);
       process.exit(0);
     } else {
@@ -526,7 +531,7 @@ export async function runQA(options) {
     totalIssues: numberedIssues.length
   });
   const pseudoNote = pseudoLoc && localeEnabled && options.locales != null && selectedLocales.some(Boolean)
-    ? `pseudo-localization runs once per viewport; --locales ${selectedLocales.join(',')} applies to IME and scenario jobs`
+    ? `pseudo-localization runs once per viewport; --locales ${selectedLocales.join(',')} expands Synthetic IME jobs; Scenario Doctors use each scenario's configured environment`
     : null;
   const checksSummary = summarizeChecks({ localeCoverage, ime, scenarios: scenarioReport, pseudoNote });
   Object.assign(gate, coverageScope(checksSummary));

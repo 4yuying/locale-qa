@@ -82,7 +82,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
   --viewports 1280x800 --out qa-report-fixed.json
 ```
 
-自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json` を実行してください。Codex・Claude Code などの Agent Skills 対応エージェントへは `npx skills add 4yuying/locale-qa` でスキルを導入し、`.agents/skills/locale-layout-qa` 内で `npm ci && npx playwright install chromium` を 1 回実行できます。別ディレクトリ実行、コーディングエージェント向けプロンプト（`skills/locale-layout-qa/SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
+自分の別リポジトリのアプリを調べるには、アプリ側のディレクトリから `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --out ./qa-report.json` を実行してください（アプリを事前に変更する必要はありません。`--ready-selector` は任意で、翻訳が非同期に読み込まれる場合に、アプリに実在する要素だけを指定します）。Codex・Claude Code などの Agent Skills 対応エージェントへは `npx skills add 4yuying/locale-qa` でスキルを導入し、`.agents/skills/locale-layout-qa` 内で `npm ci && npx playwright install chromium` を 1 回実行できます。別ディレクトリ実行、コーディングエージェント向けプロンプト（`skills/locale-layout-qa/SKILL.md` と `--json`）、および自身の GitHub Actions への組み込み例は [references/ci-integration.md](./references/ci-integration.md) と [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) を参照してください。
 
 Skill を導入した場合は、アプリのルートディレクトリに戻って実行します:
 
@@ -118,7 +118,7 @@ node .agents/skills/locale-layout-qa/scripts/run-qa.js \
 
 *編集可能な図ソース：[locale-qa-verification-scope.mmd](./references/images/locale-qa-verification-scope.mmd)*
 
-URL のみの指定では読み取り専用の**ページチェック**（複数ロケール行列 `--locales` や +35% 疑似ローカライズ `--pseudo-loc` に対応）が実行されます。入力や保存の検証には `--scenario-config` または `--ime-config` を渡し、`--checks all` で 1 つのレポートに統合できます。
+URL のみの指定では読み取り専用の**ページチェック**（複数ロケール行列 `--locales` や +35% 疑似ローカライズ `--pseudo-loc` に対応）が実行されます。入力や保存の検証には `--scenario-config` または `--ime-config` を渡し、`--checks all` で 1 つのレポートに統合できます。ロケール行列の適用範囲：ページチェックは「ロケール × ビューポート」、合成 IME は「シナリオ × ロケール × ビューポート」で実行されます。Scenario Doctors（data・unicode・journey・a11y）は「シナリオ × ビューポート」で、各シナリオの `environment` を使います。`--locales` はシナリオをロケールごとに複製しません。
 
 ---
 
@@ -146,8 +146,8 @@ JSON レポートにはルールコード、要素セレクタやソース位置
 
 | 終了コード | 意味 |
 | --- | --- |
-| `0` | 設定された判定条件を満たした（実際に実行された範囲は `checks` と `gate.coverage`（`complete`／`partial`／`none`）で必ず確認してください。未設定モジュールがあると Gate 行に `partial coverage` と表示されます）。 |
-| `1` | 指摘が `--fail-on` しきい値に達した、または必須カバレッジが不足している。 |
+| `0` | ブロッキングな指摘も必須カバレッジの不足もない。すべてのチェックが実行された、またはバグが無いという保証ではありません（実際に実行された範囲は `checks` と `gate.coverage`（`complete`／`partial`／`none`）で必ず確認してください。未設定モジュールがあると Gate 行に `partial coverage` と表示されます）。 |
+| `1` | ブロッキングな指摘（`--fail-on` しきい値以上）がある、または必須カバレッジが不足している。 |
 | `2` | 引数・設定エラー、ネットワーク／ブラウザ障害、またはナビゲーション・待機・プローブ・シナリオ観察中に発生した未処理のページ JavaScript 例外（`execution_error`。`--fail-on none` でも終了コード `2` となり、`console.error()` のみでは失敗しません）。 |
 
 ### 不具合事例集の例（`raw-roundtrip`）
