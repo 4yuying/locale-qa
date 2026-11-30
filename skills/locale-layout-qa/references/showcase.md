@@ -8,7 +8,7 @@ This gallery organizes Locale QA's product videos, looping demos, annotated scre
 
 ## Videos & Subtitles
 
-GitHub Markdown does not reliably embed repo-relative `<video>` players, so each video provides a clickable poster, direct repository MP4 link, bilingual `.srt` subtitles, and a complete written walkthrough.
+GitHub Markdown does not embed repository video files as players, so each video has a clickable poster or link to the MP4 in GitHub's file viewer, bilingual `.srt` subtitles, and a written walkthrough. If your browser does not play the MP4 inline, use **Download raw file** on that page.
 
 ### 1. Product Intro Video (42s, 720p silent-first)
 
@@ -60,6 +60,19 @@ GitHub Markdown does not reliably embed repo-relative `<video>` players, so each
 
 ---
 
+## Gallery Cards
+
+Four summary cards (`1270×760`) built from the same real captures. They read well at small sizes, so they suit link previews, slides, and listings.
+
+| | |
+| --- | --- |
+| [![Card 1: the broken demo page with four numbered multilingual defects and a description of each](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/01-before-defects.png)](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/01-before-defects.png) | [![Card 2: annotated --screenshot-dir output, a 24px element crop, the recorded CLI summary with exit 1, and the JSON fields for finding LLQA-001](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/02-evidence-crop-json.png)](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/02-evidence-crop-json.png) |
+| **1. Before:** defects on `demo/broken.html` | **2. Evidence:** screenshot, crop, CLI and JSON |
+| [![Card 3: the fixed demo at the same viewport with the CSS and HTML changes and a re-run reporting 0 critical findings and exit 0](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/03-after-fix-verified.png)](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/03-after-fix-verified.png) | [![Card 4: three columns separating direct page checks, configured scenario checks, and checks that still need a person, such as native IME, screen readers and non-Chromium browsers](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/04-scope-and-capabilities.png)](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/04-scope-and-capabilities.png) |
+| **3. After:** same command, exit `0` | **4. Scope:** automatic, configured, and manual checks |
+
+---
+
 ## Architecture & Scope Diagrams
 
 ### Closed-Loop Verification Workflow
@@ -80,6 +93,8 @@ GitHub Markdown does not reliably embed repo-relative `<video>` players, so each
 
 | Asset | Purpose | Format & Location |
 | --- | --- | --- |
+| Logo | README header and small avatars | [references/images/locale-qa-logo.png](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-logo.png) (`240×240`) |
+| Gallery cards (01–04) | Before, evidence, after, and scope summary cards | [01](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/01-before-defects.png) · [02](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/02-evidence-crop-json.png) · [03](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/03-after-fix-verified.png) · [04](https://github.com/4yuying/locale-qa/blob/main/references/images/gallery/04-scope-and-capabilities.png) (`1270×760`) |
 | Product cover / poster | README hero banner & intro video poster | [references/images/locale-qa-cover.png](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-cover.png) (`1440×810`) |
 | GitHub social preview | Repository Open Graph share card (`2:1`) | [references/images/locale-qa-social-preview.png](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-social-preview.png) (`1280×640`) |
 | Layout defect → fix GIF | Primary README looping showcase | [references/images/locale-qa-layout-evidence.gif](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-layout-evidence.gif) (`960×540`) |
@@ -90,3 +105,7 @@ GitHub Markdown does not reliably embed repo-relative `<video>` players, so each
 | Verification scope diagram | Direct vs. scenario vs. manual matrix (SVG + Mermaid) | [SVG](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-verification-scope.svg) · [MMD](https://github.com/4yuying/locale-qa/blob/main/references/images/locale-qa-verification-scope.mmd) |
 | Product intro video | 42s silent-first overview + EN/繁中 SRT | [MP4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.mp4) · [EN SRT](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.en.srt) · [繁中 SRT](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-intro.zh-TW.srt) |
 | Getting-started tutorial | 2:30 walkthrough + EN/繁中 SRT + text steps | [MP4](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.mp4) · [EN SRT](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.en.srt) · [繁中 SRT](https://github.com/4yuying/locale-qa/blob/main/references/media/locale-qa-tutorial.zh-TW.srt) · [Steps](./getting-started-tutorial.md) |
+
+### Kept out of the repository
+
+The media production project (Remotion source, capture scripts, raw browser recordings, `1080p` video masters, `1200×630` and `1600×900` cover variants, PNG exports of the diagrams, and unannotated screenshots) stays outside version control so a normal clone stays small. The repository keeps the compressed `720p` videos, the annotated images, and the editable `.mmd` diagram sources above. Every visual on this page was captured from the commands it names; re-run those commands to check the current behavior.

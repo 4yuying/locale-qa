@@ -1,13 +1,26 @@
-# Locale QA
+<p align="center">
+  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA 로고: 돋보기 속 지구본">
+</p>
 
-[![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
+<h1 align="center">Locale QA</h1>
 
-**다른 언어에서만 나타나는 버그를 잡으세요.**
+<p align="center">
+  <strong>다른 언어에서만 나타나는 버그를 잡으세요.</strong><br>
+  개발자와 코딩 에이전트를 위한 다국어 웹 테스트로, 재현 가능한 증거를 통해 결함을 조사하고 수정을 검증합니다.
+</p>
 
-*개발자와 코딩 에이전트를 위한 다국어 웹 테스트로, 재현 가능한 증거를 통해 결함을 조사하고 수정을 검증합니다.*
+<p align="center">
+  <a href="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 브랜치 CI 상태"></a>
+</p>
 
-[라이브 인터랙티브 데모](https://locale-qa.4yuying.tech/ko/#layout-example) · [빠른 시작](#빠른-시작) · [CI 연동 문서](./references/ci-integration.md) · [쇼케이스](./references/showcase.md)  
-언어: [English](./README.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
+<p align="center">
+  <a href="#빠른-시작">빠른 시작</a> ·
+  <a href="#검사-항목-및-검증-범위">검사 항목</a> ·
+  <a href="./references/showcase.md">영상 및 쇼케이스</a> ·
+  <a href="./references/ci-integration.md">내 앱과 CI</a> ·
+  <a href="https://locale-qa.4yuying.tech/ko/#layout-example">웹사이트</a><br>
+  <a href="./README.md">English</a> · <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a>
+</p>
 
 Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로컬 CLI 테스트 도구입니다. 언어와 지역 설정에 따른 텍스트 표시, 입력, 데이터 저장, 사용자 흐름, 접근성 동작을 검사하고 재현 가능한 JSON 보고서와 선택적 요소 캡처를 생성해 개발자와 코딩 에이전트가 원인을 파악하고 수정 결과를 다시 검증할 수 있도록 돕습니다.
 
@@ -15,17 +28,7 @@ Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로�
 
 [![Locale QA 커버 배너: 독일어 버튼 잘림을 보여 주는 빨간 테두리 캡처(TEXT_TRUNCATED +108px, exit 1) 및 개발자 수정 후 통과 화면(0 critical, exit 0)](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42초 제품 소개 영상:** [MP4 열기 / 다운로드](./references/media/locale-qa-intro.mp4) (`1280×720`) · 자막: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [온라인 인터랙티브 데모 체험](https://locale-qa.4yuying.tech/ko/#layout-example)
-
-### 하나의 CLI, 3단계 검증 계층
-
-| 계층 | 실행 방식 | 검증 범위 |
-| --- | --- | --- |
-| **1. URL 직접 검사** | `--url <url>` (설정 불필요) | 레이아웃 넘침, 말줄임 잘림, 요소 겹침, CJK 글꼴, 번역 키 노출, 미치환 변수, RTL 방향, 미처리 JS `pageerror` |
-| **2. 시나리오 상태 검사** | `--ime-config` / `--scenario-config` | 합성 IME 조합, 지역 숫자/날짜/DST, 유니코드 `api_readback` 재조회, 사용자 흐름, CDP 계산 접근성 |
-| **3. 에이전트 & CI 게이트** | `--json`, `--crop-dir`, `--require-coverage` | 순수 JSON stdout, 선택자·픽셀 예산 증거, 명시적 커버리지 보고, 일관된 종료 코드(`0` / `1` / `2`) |
-
----
+<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">42초 소개 영상(MP4, 1280×720)</a> · 자막: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 재현할 수 있는 문제
 
@@ -38,6 +41,20 @@ Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로�
 ![Locale QA 반복 데모: broken.html에서 잘린 독일어 버튼과 24px 요소 캡처·pixelBudget JSON을 검출하고(exit 1), 개발자 또는 에이전트가 CSS를 수정한 뒤 fixed.html에서 0 critical(exit 0)을 확인하는 과정](./references/images/locale-qa-layout-evidence.gif)
 
 *Locale QA는 구조화된 증거를 보고하고 동일 조건으로 재검증하며 소스 코드를 자동 수정하지 않습니다. 위 화면의 수정은 개발자 또는 코딩 에이전트가 적용한 변경입니다.*
+
+
+<table>
+  <tr>
+    <th width="50%">수정 전: <code>demo/broken.html</code> (exit 1)</th>
+    <th width="50%">수정 후: <code>demo/fixed.html</code> (exit 0)</th>
+  </tr>
+  <tr>
+    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="번호가 붙은 결함 4개가 있는 broken 데모: 잘린 독일어 버튼, 겹친 배지, 치환되지 않은 플레이스홀더와 노출된 번역 키, 왼쪽에서 오른쪽으로 표시된 아랍어"></a></td>
+    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="같은 1280×800 뷰포트의 fixed 데모: 전체 독일어 레이블, 간격이 있는 배지, 오른쪽에서 왼쪽으로 표시된 아랍어, CSS/HTML 변경과 재실행 결과 0 critical, exit 0"></a></td>
+  </tr>
+</table>
+
+<sub>이미지를 클릭하면 원본 크기로 볼 수 있습니다. 더 많은 사례: <a href="./references/locale-bug-casebook.md">결함 사례집(broken/fixed 22쌍)</a> · <a href="./references/showcase.md">쇼케이스</a></sub>
 
 ---
 
@@ -73,6 +90,12 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 ---
 
 ## 검사 항목 및 검증 범위
+
+| 계층 | 실행 방식 | 검증 범위 |
+| --- | --- | --- |
+| **1. URL 직접 검사** | `--url <url>` (설정 불필요) | 레이아웃 넘침, 말줄임 잘림, 요소 겹침, CJK 글꼴, 번역 키 노출, 미치환 변수, RTL 방향, 미처리 JS `pageerror` |
+| **2. 시나리오 상태 검사** | `--ime-config` / `--scenario-config` | 합성 IME 조합, 지역 숫자/날짜/DST, 유니코드 `api_readback` 재조회, 사용자 흐름, CDP 계산 접근성 |
+| **3. 에이전트 & CI 게이트** | `--json`, `--crop-dir`, `--require-coverage` | 순수 JSON stdout, 선택자·픽셀 예산 증거, 명시적 커버리지 보고, 일관된 종료 코드(`0` / `1` / `2`) |
 
 | 검사 영역 | 예시 | 실행 방식 |
 | --- | --- | --- |

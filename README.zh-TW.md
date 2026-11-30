@@ -1,13 +1,26 @@
-# Locale QA
+<p align="center">
+  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA 標誌：放大鏡中的地球">
+</p>
 
-[![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
+<h1 align="center">Locale QA</h1>
 
-**抓出只在其他語言才會出現的 Bug。**
+<p align="center">
+  <strong>抓出只在其他語言才會出現的 Bug。</strong><br>
+  給開發者與程式開發代理（coding agent）的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。
+</p>
 
-*給開發者與程式開發代理（coding agent）的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。*
+<p align="center">
+  <a href="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main" alt="main 分支 CI 狀態"></a>
+</p>
 
-[線上互動示範](https://locale-qa.4yuying.tech/zh-TW/#layout-example) · [快速開始](#快速開始) · [專案與 CI 接入](./references/ci-integration.md) · [視覺展示](./references/showcase.md)  
-語言：[English](./README.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
+<p align="center">
+  <a href="#快速開始">快速開始</a> ·
+  <a href="#檢查範圍與驗證分工">檢查範圍</a> ·
+  <a href="./references/showcase.md">影片與展示</a> ·
+  <a href="./references/ci-integration.md">自己的專案與 CI</a> ·
+  <a href="https://locale-qa.4yuying.tech/zh-TW/#layout-example">網站</a><br>
+  <a href="./README.md">English</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
+</p>
 
 Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建置的本機 CLI 測試工具，用於檢查網頁在不同語系下的版面文字顯示、輸入處理、資料保存、使用者流程與無障礙計算結果，並產生可重現的 JSON 報告、終端機摘要與選用的元素裁切圖，方便開發者與 coding agent 定位問題並重跑驗證。
 
@@ -15,17 +28,7 @@ Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建�
 
 [![Locale QA 封面橫幅，右側並列真實的德文按鈕截斷紅框裁切圖（TEXT_TRUNCATED +108px，exit 1）與開發者修正後的通過畫面（0 critical，exit 0）](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42 秒產品介紹影片：** [開啟／下載 MP4](./references/media/locale-qa-intro.mp4)（`1280×720`）· 字幕：[English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [前往線上互動示範](https://locale-qa.4yuying.tech/zh-TW/#layout-example)
-
-### 三層能力，同一套 CLI
-
-| 層級 | 執行方式 | 驗證重點 |
-| --- | --- | --- |
-| **1. 直接網址檢查** | `--url <url>`（免設定） | 版面溢出、省略號截斷、元素重疊、CJK 字型檢查、外洩翻譯鍵、未替換插值、RTL 方向與未捕捉 JS `pageerror` |
-| **2. 狀態與情境檢查** | `--ime-config` / `--scenario-config` | 合成 IME 組字保護、語系數字／日期／DST、Unicode `api_readback` 讀回、使用者流程與 CDP 無障礙計算樹 |
-| **3. Agent 與 CI 門檻** | `--json`、`--crop-dir`、`--require-coverage` | 純 JSON stdout、選擇器與像素預算證據、明確覆蓋率報告，以及穩定結束碼（`0` / `1` / `2`） |
-
----
+<p align="center"><sub>▶ <a href="./references/media/locale-qa-intro.mp4">觀看 42 秒介紹影片（MP4，1280×720）</a> · 字幕：<a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 ## 能重現哪些實際問題
 
@@ -38,6 +41,20 @@ Locale QA 是以 Playwright、Chromium 與 Chrome DevTools Protocol（CDP）建�
 ![Locale QA 動態示範：在 broken.html 偵測德文按鈕截斷並輸出 24px 紅框裁切圖與 pixelBudget JSON（exit 1），經開發者或 coding agent 修正 CSS 後於 fixed.html 驗證通過（0 critical，exit 0）](./references/images/locale-qa-layout-evidence.gif)
 
 *Locale QA 負責提供結構化證據與相同條件重跑驗證，不會自動修改原始碼；畫面中的修正係由開發者或 coding agent 套用。*
+
+
+<table>
+  <tr>
+    <th width="50%">修正前：<code>demo/broken.html</code>（exit 1）</th>
+    <th width="50%">修正後：<code>demo/fixed.html</code>（exit 0）</th>
+  </tr>
+  <tr>
+    <td><a href="./references/images/gallery/01-before-defects.png"><img src="./references/images/gallery/01-before-defects.png" alt="broken 示範頁標出四項缺陷：德文按鈕被截斷、徽章重疊、未替換的占位符與外露翻譯鍵、阿拉伯文以由左至右顯示"></a></td>
+    <td><a href="./references/images/gallery/03-after-fix-verified.png"><img src="./references/images/gallery/03-after-fix-verified.png" alt="相同 1280×800 viewport 下的 fixed 示範頁：德文標籤完整、徽章有間距、阿拉伯文由右至左，以及 CSS／HTML 修改與重跑結果 0 critical、exit 0"></a></td>
+  </tr>
+</table>
+
+<sub>點圖可看原尺寸。更多案例：<a href="./references/locale-bug-casebook.md">問題案例庫（22 組 broken／fixed）</a> · <a href="./references/showcase.md">素材與展示索引</a>。</sub>
 
 ---
 
@@ -159,6 +176,12 @@ npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x
 
 ## 檢查範圍與驗證分工
 
+| 層級 | 執行方式 | 驗證重點 |
+| --- | --- | --- |
+| **1. 直接網址檢查** | `--url <url>`（免設定） | 版面溢出、省略號截斷、元素重疊、CJK 字型檢查、外洩翻譯鍵、未替換插值、RTL 方向與未捕捉 JS `pageerror` |
+| **2. 狀態與情境檢查** | `--ime-config` / `--scenario-config` | 合成 IME 組字保護、語系數字／日期／DST、Unicode `api_readback` 讀回、使用者流程與 CDP 無障礙計算樹 |
+| **3. Agent 與 CI 門檻** | `--json`、`--crop-dir`、`--require-coverage` | 純 JSON stdout、選擇器與像素預算證據、明確覆蓋率報告，以及穩定結束碼（`0` / `1` / `2`） |
+
 | 類別 | 可驗證項目 | 執行方式 |
 | --- | --- | --- |
 | 版面與字型 | 水平／垂直溢出、省略號截斷、元素重疊、`<html lang>`、意外 CJK 襯線字型回退、缺字偵測 | 直接網址（`--url`） |
@@ -206,7 +229,7 @@ JSON 報告提供規則代碼、選擇器或程式碼行號、像素預算與證
 | `1` | 問題達到 `--fail-on` 門檻（預設 `critical`）或缺少必要覆蓋（`--require-coverage` / IME `requiredCoverage`）。 |
 | `2` | CLI 參數、設定錯誤、連線／瀏覽器失敗，或導覽／就緒／探針／情境期間發生的未捕捉頁面 JavaScript 例外（`execution_error`；`--fail-on none` 不會壓成成功）。 |
 
-請先檢查 `gate.exitCode`、`gate.reason` 與 `gate.coverage`，再核對各模組的 `checks` 摘要、`executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。data 與 unicode 情境若通過但未斷言任何讀回來源（`api`、`storage` 或 `adapter`），會附上 `evidenceNote` 說明尚未證明資料已保存。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。
+請先檢查 `gate.exitCode`、`gate.reason` 與 `gate.coverage`，再核對各模組的 `checks` 摘要、`executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。data 與 unicode 情境若通過但未斷言任何讀回來源（`api`、`storage` 或 `adapter`），會附上 `evidenceNote` 說明尚未證明資料已保存。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。若某個子資源卡住，使 `load` 事件 15 秒內未觸發，頁面探針仍會在已渲染的文件上執行，並記錄 `loadComplete: false` 與警告，覆蓋範圍標示為部分（partial）。
 
 ### 問題案例庫範例（`raw-roundtrip`）
 
