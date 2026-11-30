@@ -84,6 +84,16 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 별도 프로젝트 디렉터리의 내 앱을 검사하려면 앱 루트에서 `node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --ready-selector '#app-ready' --out ./qa-report.json`을 실행하세요. Codex·Claude Code 등 Agent Skills 호환 에이전트에는 `npx skills add 4yuying/locale-qa`로 스킬을 설치한 뒤 `.agents/skills/locale-layout-qa`에서 `npm ci && npx playwright install chromium`을 한 번 실행할 수 있습니다. 별도 프로젝트 연동, 코딩 에이전트 프롬프트(`skills/locale-layout-qa/SKILL.md` 및 `--json`), 사용자 저장소 GitHub Actions 예제는 [references/ci-integration.md](./references/ci-integration.md)와 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml)을 참고하세요.
 
+스킬을 설치했다면 애플리케이션 루트 디렉터리로 돌아가 실행하세요:
+
+```bash
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json
+```
+
+에이전트에게는 "먼저 `.agents/skills/locale-layout-qa/SKILL.md`를 읽고, 앱 루트에서 위 명령을 실행해 gate·coverage·issues[]를 확인한 뒤 근본 원인을 수정하고 같은 명령으로 재검증하라"고 지시하세요. 설치된 스킬이 제공하는 npm 스크립트는 `qa`와 `serve:demo`뿐이며, 회귀 테스트(`npm test`)는 소스 코드 checkout에서 실행해야 합니다.
+
 ---
 
 ## 검사 항목 및 검증 범위
@@ -162,4 +172,4 @@ npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 
 ## 기여, 이슈 제보 및 라이선스
 
-CLI 옵션은 `npm run qa -- --help`, 전체 회귀 테스트는 `npm test`로 실행하세요. 문제를 제보할 때는 재현 명령, 브라우저 및 로캘, 테스트 데이터가 포함된 보고서 발췌를 첨부해 주세요. [MIT 라이선스](./LICENSE)
+CLI 옵션은 `npm run qa -- --help`, 전체 회귀 테스트는 소스 코드 checkout에서 `npm test`로 실행하세요. 문제를 제보할 때는 재현 명령, 브라우저 및 로캘, 테스트 데이터가 포함된 보고서 발췌를 첨부해 주세요. [MIT 라이선스](./LICENSE)

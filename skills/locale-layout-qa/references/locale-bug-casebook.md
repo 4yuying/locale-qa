@@ -7,8 +7,9 @@ npm run qa -- --casebook fixed --require-coverage data,unicode,journey,a11y
 npm run qa -- --casebook broken --out qa-report-casebook.json
 npm run qa -- --casebook broken --case raw-roundtrip --json
 npm run qa -- --checks journey,a11y --casebook fixed
-npm run test:scenarios
 ```
+
+In a source checkout of the repository, `npm run test:scenarios` also runs the casebook regression tests. The installed skill bundle ships no tests.
 
 The first and fourth commands should exit `0`. The second and third intentionally demonstrate failures and should exit `1`. With `--casebook`, the runner starts a fresh loopback demo server and uses one representative viewport by default. Override that with `--viewports` to exercise a narrower layout. The same scenario and independent expected values drive both variants. Fixture code uses the variant to reproduce the behavior. Assertions observe rendered values, the accessibility tree, outgoing payloads, and values returned by the local API.
 

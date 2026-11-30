@@ -144,6 +144,27 @@ cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
 
 *（Linux 環境請改用 `npx playwright install --with-deps chromium` 並安裝 `fonts-noto-cjk`。）*
 
+**安裝 Skill 後**，回到應用程式根目錄執行（報告與截圖會寫入你的專案）：
+
+```bash
+cd /path/to/my-web-app
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json
+```
+
+安裝版 Skill 適用的 Agent 提示詞：
+
+```text
+請先閱讀 .agents/skills/locale-layout-qa/SKILL.md，接著在此應用程式根目錄：
+1. 確認本機測試伺服器已在 http://127.0.0.1:3000 啟動（若未啟動，使用合成測試資料啟動它）。
+2. 執行：node .agents/skills/locale-layout-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+3. 檢查 gate、executionErrors、coverage 與 issues[]，修正根本原因，不可停用規則。
+4. 以完全相同的指令重跑，回報最終結束碼、驗證涵蓋範圍與仍須人工確認的項目。
+```
+
+安裝版 Skill 只提供 `npm run qa` 與 `npm run serve:demo`；完整回歸測試（`npm test`）需要原始碼 checkout。
+
 若使用 `git clone` 方式，也可直接提供 Agent 兩個路徑：`locale-qa/`（讀取 [`skills/locale-layout-qa/SKILL.md`](./skills/locale-layout-qa/SKILL.md)）與你的專案目錄。
 
 取得純 JSON stdout 時請直接呼叫 `node` 或使用 `npm run --silent qa`（避免一般 `npm run qa` 印出 npm 指令橫幅破壞 JSON 解析）：
@@ -156,7 +177,7 @@ node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewport
 npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x800 --json
 ```
 
-可直接複製給 Coding Agent 的提示詞（將路徑與網址換成你的環境）：
+使用 clone 版本時的提示詞（將路徑與網址換成你的環境）：
 
 ```text
 請先閱讀 /path/to/locale-qa/skills/locale-layout-qa/SKILL.md，接著檢查我在 /path/to/my-web-app 的網頁專案：
@@ -260,4 +281,4 @@ npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 
 ## 參與、回報問題與授權
 
-執行 `npm run qa -- --help` 查看參數，執行 `npm test` 執行完整回歸測試。回報問題時請附完整指令、Node.js 與瀏覽器版本、語系設定，以及以測試資料產生的必要報告欄位。本專案採 [MIT 授權](./LICENSE)。
+執行 `npm run qa -- --help` 查看參數，在原始碼 checkout 中執行 `npm test` 執行完整回歸測試。回報問題時請附完整指令、Node.js 與瀏覽器版本、語系設定，以及以測試資料產生的必要報告欄位。本專案採 [MIT 授權](./LICENSE)。

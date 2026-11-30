@@ -94,6 +94,16 @@ npx skills add 4yuying/locale-qa
 cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
 ```
 
+After `npx skills add`, run Locale QA from your application root:
+
+```bash
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json
+```
+
+Point the agent at `.agents/skills/locale-layout-qa/SKILL.md` (see the installed-skill prompt below). The installed skill provides `npm run qa` and `npm run serve:demo` only; regression tests need a source checkout.
+
 or point your coding agent directly to a cloned `locale-qa` checkout:
 
 1. Give your agent:
@@ -108,7 +118,18 @@ or point your coding agent directly to a cloned `locale-qa` checkout:
    - `localeCoverage`, `ime.coverage`, and `scenarios.coverage`
    - `issues[]` (`id`, `code`, `selector`, `pixelBudget`, `evidence`, `recommendation`, and `cropPath` when DOM numbers alone are ambiguous)
 
-### Copy-paste prompt for a coding agent
+### Copy-paste prompt for an installed skill
+
+```text
+Read .agents/skills/locale-layout-qa/SKILL.md first.
+Then, from this application's root directory:
+1. Verify that my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data if needed).
+2. Run: node .agents/skills/locale-layout-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+3. Check gate, executionErrors, coverage, and issues[]; fix root causes without weakening assertions.
+4. Re-run the exact same command and report the final exit code, verified coverage, and remaining manual checks.
+```
+
+### Copy-paste prompt for a cloned checkout
 
 ```text
 Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.

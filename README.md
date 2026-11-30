@@ -167,7 +167,29 @@ cd .agents/skills/locale-layout-qa && npm ci && npx playwright install chromium
 
 *(On Linux, use `npx playwright install --with-deps chromium` and install `fonts-noto-cjk`.)*
 
-You can also use a cloned `locale-qa/` checkout directly by pointing your coding agent to [`skills/locale-layout-qa/SKILL.md`](./skills/locale-layout-qa/SKILL.md) and your target app directory.
+**After installing the skill**, go back to your application root and run Locale QA from there (reports and crops land in your app):
+
+```bash
+cd /path/to/my-web-app
+node .agents/skills/locale-layout-qa/scripts/run-qa.js \
+  --url http://127.0.0.1:3000 \
+  --json
+```
+
+Agent prompt for an installed skill:
+
+```text
+Read .agents/skills/locale-layout-qa/SKILL.md first.
+Then, from this application's root directory:
+1. Confirm my local test server is running at http://127.0.0.1:3000 (or start it with synthetic test data).
+2. Run: node .agents/skills/locale-layout-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --locales en,de,ja,zh-TW --locale-mode query --locale-param lang --viewports 1280x800,390x844 --crop-dir ./qa-artifacts/crops --out ./qa-artifacts/qa-report.json --json
+3. Inspect gate, executionErrors, coverage, and issues[]; fix root causes without weakening checks.
+4. Re-run the exact same command and report the final exit code, verified coverage, and manual checks still needed.
+```
+
+The installed skill provides `npm run qa` and `npm run serve:demo` only. Regression tests (`npm test`) need a source checkout of this repository.
+
+With a cloned `locale-qa/` checkout instead, point your coding agent to [`skills/locale-layout-qa/SKILL.md`](./skills/locale-layout-qa/SKILL.md) and your target app directory.
 
 For machine-readable JSON on stdout, always invoke Node directly or use npm's `--silent` flag so no npm command banner is mixed into stdout:
 
@@ -179,7 +201,7 @@ node /path/to/locale-qa/scripts/run-qa.js --url http://127.0.0.1:3000 --viewport
 npm run --silent qa -- --url http://127.0.0.1:4173/broken.html --viewports 1280x800 --json
 ```
 
-Copy this prompt into your coding agent (replacing the paths and URL with yours):
+Prompt for a cloned checkout (replace the paths and URL with yours):
 
 ```text
 Read /path/to/locale-qa/skills/locale-layout-qa/SKILL.md first.
@@ -261,4 +283,4 @@ Locale QA complements your existing Playwright tests, translation framework, and
 
 ## Contributing, issues & license
 
-Run `npm run qa -- --help` for CLI flags and `npm test` for the full regression suite (`test:demo`, `test:ime`, `test:scenarios`). When opening an issue, include the exact command, Node.js/browser version, locale, and sanitized report excerpts using test data. Released under the [MIT License](./LICENSE).
+Run `npm run qa -- --help` for CLI flags and, in a source checkout, `npm test` for the full regression suite (`test:demo`, `test:ime`, `test:scenarios`). When opening an issue, include the exact command, Node.js/browser version, locale, and sanitized report excerpts using test data. Released under the [MIT License](./LICENSE).
