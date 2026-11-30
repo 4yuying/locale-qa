@@ -12,7 +12,7 @@
     "sync:skill": "node scripts/sync-skill.js",
     "check:skill": "node scripts/sync-skill.js --check",
     "test": "npm run check:skill && npm run test:demo && npm run test:ime && npm run test:scenarios",
-    "test:demo": "node scripts/test-demo.js && node --test scripts/test-runner.js",
+    "test:demo": "node scripts/test-demo.js && node --test scripts/test-runner.js scripts/test-geometry.js",
     "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js",
     "test:scenarios": "node --test scripts/test-doctor-*.js scripts/test-scenarios.js"
   },

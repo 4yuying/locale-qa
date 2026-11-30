@@ -205,6 +205,32 @@ export async function runGeometryProbe(page, options = {}) {
         style.webkitBoxOrient === 'vertical';
     }
 
+    // Absolutely or fixed positioned descendants (notification badges, corner
+    // ribbons, tooltips) are placed on purpose and are audited as their own
+    // candidates. Their offset is not text overflowing the ancestor.
+    function isInsidePositionedDescendant(node, root) {
+      for (let cur = node.parentElement; cur && cur !== root; cur = cur.parentElement) {
+        if (['absolute', 'fixed'].includes(window.getComputedStyle(cur).position)) return true;
+      }
+      return false;
+    }
+
+    // A box whose text lives only in inline-level children (for example
+    // <div class="tab"><span>Label</span></div>). Inline children report no
+    // scroll size of their own, so the wrapper is where clipping is visible.
+    function isInlineTextWrapper(el) {
+      if (el.children.length === 0) return false;
+      if (el.shadowRoot) return false;
+      const ownDisplay = window.getComputedStyle(el).display;
+      if (ownDisplay === 'inline' || ownDisplay === 'contents') return false;
+      return Array.from(el.children).every((child) => {
+        if (SKIP_TAGS.has(child.tagName.toLowerCase())) return true;
+        const cs = window.getComputedStyle(child);
+        if (['absolute', 'fixed'].includes(cs.position)) return true;
+        return cs.display === 'none' || cs.display.startsWith('inline');
+      });
+    }
+
     function getTextUnionBounds(el, clamp = null) {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const fragments = [];
@@ -213,6 +239,7 @@ export async function runGeometryProbe(page, options = {}) {
         if (!node.textContent || !node.textContent.trim()) continue;
         const parent = node.parentElement;
         if (!parent || parent instanceof SVGElement || parent.closest('svg, [aria-hidden="true"], template')) continue;
+        if (isInsidePositionedDescendant(node, el)) continue;
         if (!parent.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
         const pst = window.getComputedStyle(parent);
         if (isClippedSrOnly(pst, parent.getBoundingClientRect())) continue;
@@ -310,7 +337,8 @@ export async function runGeometryProbe(page, options = {}) {
       const text = (el.innerText || '').trim();
       if (!text) continue;
       const leafOrInteractive = hasDirectText(el) || isInteractiveOrLabel(el);
-      if (!leafOrInteractive) continue;
+      const inlineWrapper = !leafOrInteractive && isInlineTextWrapper(el);
+      if (!leafOrInteractive && !inlineWrapper) continue;
 
       const style = window.getComputedStyle(el);
       const rect = el.getBoundingClientRect();
@@ -409,6 +437,7 @@ export async function runGeometryProbe(page, options = {}) {
       // Parent bounds escape check
       const parent = el.parentElement;
       if (
+        !inlineWrapper &&
         parent &&
         parent !== document.body &&
         parent !== document.documentElement &&

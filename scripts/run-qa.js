@@ -16,7 +16,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { captureDefectCrop, screenshotOptions, bounded } from './evidence.js';
 import { runLocaleJob, summarizeLocaleRuns } from './locale.js';
-import { decideGate, formatTextReport, writeJsonReport } from './output.js';
+import { coverageScope, decideGate, formatTextReport, summarizeChecks, writeJsonReport } from './output.js';
 import { pathToFileURL } from 'node:url';
 import {
   imeRuntimeIssue, loadImeConfig, runImeBrowserJob, runImeSources, summarizeIme
@@ -118,6 +118,12 @@ function parseArgs(argv) {
     else if (flag === '--help' || flag === '-h') {
       console.log(`Usage: node scripts/run-qa.js [options]
 
+First run (built-in demo, two terminals inside locale-qa/):
+  npm run serve:demo
+  node scripts/run-qa.js --url http://127.0.0.1:4173/broken.html --viewports 1280x800   # expect exit 1
+  node scripts/run-qa.js --url http://127.0.0.1:4173/fixed.html --viewports 1280x800    # expect exit 0
+No server needed:  node scripts/run-qa.js --casebook fixed
+
 Options:
   --url <URL>                Target URL for browser checks (supports {locale} in path mode)
   --checks <SET>             Comma-separated locale,ime,data,unicode,journey,a11y, or all
@@ -132,7 +138,8 @@ Options:
   --locale-mode <MODE>       none | query | path | cookie | storage (default: query if --locales set, else none)
   --locale-param <NAME>      Query param, cookie, or localStorage key (default: lang)
   --viewports <WxH,...>      Comma-separated viewports (default: 1280x800,390x844)
-  --pseudo-loc, --pseudo     Inject +35% pseudo-localization text expansion
+  --pseudo-loc, --pseudo     Inject +35% pseudo-localization text expansion (page checks run once per
+                             viewport; --locales still applies to IME and scenario jobs)
   --ready-selector <CSS>     Wait up to 10 s for the first visible match before page probes
   --wait-ms <MS>             Extra page settle delay before waiting for fonts (0-30000, default: 150)
   --concurrency <N>          Parallel browser contexts for matrix runs (1-8, default: 2)
@@ -143,7 +150,13 @@ Options:
   --crop-dir <DIR>           Save 24px-padded red-boxed element crops for failing nodes
   --max-crops <N>            Maximum element crops to save (default: 24)
   --screenshot-dir <DIR>     Save full-page annotated PNG screenshots for failing viewports
-  --fail-on <LEVEL>          Exit non-zero on: critical | warning | none (default: critical)`);
+  --fail-on <LEVEL>          Exit non-zero on: critical | warning | none (default: critical)
+
+Exit codes:
+  0  Gate passed. Read "Checks run" (JSON: checks, gate.coverage) to see what was actually checked;
+     gate.coverage "partial" names modules that were not configured, skipped or need manual review.
+  1  Findings met --fail-on, or --require-coverage / IME requiredCoverage was not met.
+  2  CLI or config error, browser/network failure, or an uncaught page error (never hidden by --fail-on none).`);
       process.exit(0);
     } else {
       throw new Error(`Unknown option: ${flag}`);
@@ -512,6 +525,11 @@ export async function runQA(options) {
     criticalCount,
     totalIssues: numberedIssues.length
   });
+  const pseudoNote = pseudoLoc && localeEnabled && options.locales != null && selectedLocales.some(Boolean)
+    ? `pseudo-localization runs once per viewport; --locales ${selectedLocales.join(',')} applies to IME and scenario jobs`
+    : null;
+  const checksSummary = summarizeChecks({ localeCoverage, ime, scenarios: scenarioReport, pseudoNote });
+  Object.assign(gate, coverageScope(checksSummary));
   const report = {
     url: options.url ?? null,
     locales: localeList.map((l) => l || (pseudoLoc ? 'pseudo' : 'auto')),
@@ -528,6 +546,7 @@ export async function runQA(options) {
     matrix,
     issues: numberedIssues,
     gate,
+    checks: checksSummary,
     ...(localeCoverage ? { localeCoverage } : {}),
     ...(ime ? { ime } : {}),
     ...(scenarioReport ? { schemaVersion: 2, scenarios: scenarioReport } : {}),
@@ -556,7 +575,7 @@ if (isMainModule()) {
         await writeJsonReport(args.out, JSON.stringify(report, null, 2));
         saved = true;
       } catch (error) {
-        report.gate = decideGate({ failOn: args.failOn, hasExecutionError: true });
+        report.gate = { ...report.gate, ...decideGate({ failOn: args.failOn, hasExecutionError: true }) };
         report.summary.passed = false;
         report.executionErrors ??= [];
         report.executionErrors.push({ probe: 'output', message: redactDiagnostic(error.message) });

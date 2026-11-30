@@ -112,11 +112,11 @@ URL のみの指定では読み取り専用の**ページチェック**（複数
 
 ![exit 1 時の証拠出力スクリーンショット：全ページ赤枠注釈、button.btn-de の 24px 切り抜き、7 件の重大指摘を示す CLI 要約、140px 対 248px の JSON pixelBudget](./references/images/02-evidence-report-crop-annotated.png)
 
-JSON レポートにはルールコード、要素セレクタやソース位置、ピクセル予算、証拠の取得元（`dom`・`request_payload`・`api_readback`・`browser_storage`・`browser_accessibility`・`adapter`）が記録され、ターミナル要約にもシナリオの証拠取得元と期待値・観測値が表示されます（`redact: true` を尊重）。標準出力を純粋な JSON にするには `node scripts/run-qa.js … --json` または `npm run --silent qa -- … --json` を使います。
+JSON レポートにはルールコード、要素セレクタやソース位置、ピクセル予算、証拠の取得元（`dom`・`request_payload`・`api_readback`・`browser_storage`・`browser_accessibility`・`adapter`）が記録され、ターミナル要約にもシナリオの証拠取得元と期待値・観測値が表示されます（`redact: true` を尊重）。ターミナル要約は `Gate:`（判定・終了コード・理由・部分カバレッジ）、`Checks run:`（モジュールごとの `passed`／`failed`／`execution_error`／`skipped`／`not_configured`／`unsupported`／`manual_required`／`needs_review`。確定結果は `passed` と `failed` のみ）、各指摘（`Next:` 修正案、`Image:` 切り抜き）の順に表示されます。標準出力を純粋な JSON にするには `node scripts/run-qa.js … --json` または `npm run --silent qa -- … --json` を使います。
 
 | 終了コード | 意味 |
 | --- | --- |
-| `0` | 設定された判定条件を満たした（実行範囲は `coverage` で必ず確認してください）。 |
+| `0` | 設定された判定条件を満たした（実際に実行された範囲は `checks` と `gate.coverage`（`complete`／`partial`／`none`）で必ず確認してください。未設定モジュールがあると Gate 行に `partial coverage` と表示されます）。 |
 | `1` | 指摘が `--fail-on` しきい値に達した、または必須カバレッジが不足している。 |
 | `2` | 引数・設定エラー、ネットワーク／ブラウザ障害、またはナビゲーション・待機・プローブ・シナリオ観察中に発生した未処理のページ JavaScript 例外（`execution_error`。`--fail-on none` でも終了コード `2` となり、`console.error()` のみでは失敗しません）。 |
 

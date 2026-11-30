@@ -74,6 +74,12 @@ npm run qa -- --url http://127.0.0.1:4173/broken.html \
 
 `broken.html` 刻意埋入多語系缺陷，預期會以**結束碼 `1`** 結束（代表安裝與偵測正常運作），於執行目錄產出 `qa-report.json` 與 `qa-shots/*.png`。在已安裝 CJK 字型的標準示範環境中會回報 `7 critical, 0 warning(s)` 並存下 `6` 張元素裁切圖；實際數量可能依作業系統與字型而異，請以報告中的 `issues[]`、`gate` 與 `localeCoverage` 為準。
 
+**如何閱讀終端報告**（由上而下）：
+
+- `Gate:` 判定結果與結束碼，並說明原因（發現超過 `--fail-on` 門檻的問題、缺少必要覆蓋，或執行錯誤）以及是否為**部分覆蓋**（partial coverage）。
+- `Checks run:` 每個已選模組一行：`passed`（通過）、`failed`（發現缺陷）、`execution_error`（執行錯誤）、`skipped`（跳過）、`not_configured`（未設定）、`unsupported`（不支援）、`manual_required`（需人工驗證）或 `needs_review`（需複查）。只有 `passed` 與 `failed` 是確定結果。
+- 每項問題：`[ID][嚴重度] (語系 @ viewport) 規則碼: 說明`，接著 `Next:`（建議修法）與 `Image:`（有 `--crop-dir` 時的裁切圖）。選擇器與 `pixelBudget` 在 JSON 的 `issues[]`。
+
 4. **在相同 viewport 下對修正版重跑，確認通過（結束碼 `0`）**：
 
 ```bash
@@ -107,7 +113,8 @@ node /path/to/locale-qa/scripts/run-qa.js \
 
 - `--out`、`--crop-dir`、`--screenshot-dir`、`--scenario-config` 與 `--ime-config` 會相對於**目前執行目錄**解析；設定檔內的 `"adapter"` 與 `"sourceFiles"` 則相對於該設定檔所在目錄解析。
 - 單純 `--url` 執行唯讀頁面探針（`network`、`geometry`、`font-forensics`、`integrity`）並於導覽、等待就緒與探針執行期間收集未捕捉的 `pageerror`；IME 與資料／Unicode／流程／無障礙檢查需搭配 `--ime-config` 或 `--scenario-config`。
-- `--checks all` 會執行頁面檢查與所有**已設定**的 IME／情境模組；未設定模組會回報 `skipped` 或 `not_configured`。請以 `--require-coverage` 或 JSON 內的 `requiredCoverage` 強制要求覆蓋率。
+- `--checks all` 會執行頁面檢查與所有**已設定**的 IME／情境模組；未設定模組回報 `not_configured`，Gate 行會標示 `partial coverage` 並列出模組名稱（JSON：`gate.coverage: "partial"`、`gate.incompleteChecks`）。除非以 `--require-coverage` 或 JSON 內的 `requiredCoverage` 強制要求，結束碼仍為 `0`。
+- `--pseudo-loc` 對每個 viewport 只執行一次偽本地化頁面檢查；與 `--locales` 併用時，語系清單套用於 IME 與情境工作（報告會在 `checks.locale.detail` 註明）。
 - 完整步驟與可執行的外部情境設定範例請見 [references/ci-integration.md](./references/ci-integration.md) 與 [references/examples/external-app-scenarios.json](./references/examples/external-app-scenarios.json)。
 
 ---
@@ -195,11 +202,11 @@ JSON 報告提供規則代碼、選擇器或程式碼行號、像素預算與證
 
 | 結束碼 | 意義 |
 | --- | --- |
-| `0` | 已設定門檻通過；請核對 `coverage` 確認實際執行範圍（未設必要覆蓋且無執行檢查時會標示 `not_run`）。 |
+| `0` | 已設定門檻通過；請核對 `checks` 與 `gate.coverage`（`complete`／`partial`／`none`）確認實際執行範圍（未設必要覆蓋且無執行檢查時會標示 `not_run`）。 |
 | `1` | 問題達到 `--fail-on` 門檻（預設 `critical`）或缺少必要覆蓋（`--require-coverage` / IME `requiredCoverage`）。 |
 | `2` | CLI 參數、設定錯誤、連線／瀏覽器失敗，或導覽／就緒／探針／情境期間發生的未捕捉頁面 JavaScript 例外（`execution_error`；`--fail-on none` 不會壓成成功）。 |
 
-請先檢查 `gate.exitCode` 與 `gate.reason`，再核對 `executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。
+請先檢查 `gate.exitCode`、`gate.reason` 與 `gate.coverage`，再核對各模組的 `checks` 摘要、`executionErrors`、`localeCoverage`、`ime.coverage` 與 `scenarios.coverage`（不能只憑 `criticalCount === 0` 視為全部通過）。data 與 unicode 情境若通過但未斷言任何讀回來源（`api`、`storage` 或 `adapter`），會附上 `evidenceNote` 說明尚未證明資料已保存。預設 `--url` 頁面檢查會在導覽、等待就緒與執行探針的觀察期間收集未捕捉的 `pageerror`（每次執行保留前 5 筆於 `localeCoverage.runs[].pageErrors` 與 `executionErrors`；一般 `console.error()` 不視為執行失敗，且不宣稱捕捉檢查結束後的例外）。HTTP 404/500 只回報 `HTTP_ERROR_STATUS` 並略過內容探針；多語矩陣部分失敗時仍會保留已完成頁面結果並以 `2` 結束。
 
 ### 問題案例庫範例（`raw-roundtrip`）
 
@@ -216,7 +223,7 @@ npm run qa -- --casebook fixed --case raw-roundtrip --out qa-report-fixed.json
 
 請一律使用測試帳號與合成測試資料。截圖為選用功能並自動遮罩表單控制項與 `data-private` 區域；JSON 報告會遮罩常見憑證鍵值且支援步驟層級 `redact: true`，但仍可能包含頁面文字或選定欄位值，分享前請先檢視。
 
-- **測試 Locale QA 本身：** 本專案的 [CI workflow](./.github/workflows/ci.yml) 平行執行 `test:demo`、`test:ime` 與 `test:scenarios`。
+- **測試 Locale QA 本身：** 本專案的 [CI workflow](./.github/workflows/ci.yml) 平行執行 `test:demo`、`test:ime` 與 `test:scenarios`，並另以獨立工作檢查 skill bundle 是否同步（`npm run check:skill`）。
 - **接入你自己的專案 GitHub Actions：** 複製 [references/examples/user-ci-locale-qa.yml](./references/examples/user-ci-locale-qa.yml) 並參閱 [references/ci-integration.md](./references/ci-integration.md)（鎖定已驗證的 `4yuying/locale-qa` commit SHA、說明私人 repo 讀取權限 token、等待應用就緒、以真實 exit code 與 `--require-coverage` 把關，並於失敗時保留報告與裁切證據）。
 
 ---

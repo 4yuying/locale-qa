@@ -61,7 +61,7 @@ node ~/tools/locale-qa/scripts/run-qa.js \
 | Bare `--url` (default `--checks locale`) | Read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution | Inspect `localeCoverage.status`, `localeCoverage.completedRuns / plannedRuns`, and per-run `probes` |
 | `--checks ime --ime-config <file>` | Static AST scan on configured `sourceFiles` + synthetic DOM composition scenarios on configured `scenarios` | Inspect `ime.coverage.static` and `ime.coverage.synthetic`; `native` stays `unsupported` (manual OS verification) |
 | `--checks data,unicode,journey,a11y --scenario-config <file>` | Only the scenarios configured in your JSON file for the selected modules | Inspect `scenarios.coverage.<module>` (`completed / planned`); pass `--require-coverage` or declare `"requiredCoverage"` in JSON |
-| `--checks all` | Runs `locale` plus every configured `ime` and scenario module; **unconfigured modules report `skipped` or `not_configured`** | Never rely on `exit 0` or `criticalCount === 0` alone—check `coverage` or add `--require-coverage` |
+| `--checks all` | Runs `locale` plus every configured `ime` and scenario module; **unconfigured modules report `not_configured`** and the gate shows `coverage: "partial"` with `incompleteChecks` | Never rely on `exit 0` or `criticalCount === 0` alone—check `checks` / `gate.coverage` or add `--require-coverage` |
 
 ### Minimal runnable external scenario config
 
