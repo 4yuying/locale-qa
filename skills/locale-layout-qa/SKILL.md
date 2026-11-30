@@ -111,11 +111,11 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--casebook` / `--case` | *(disabled)* | Run local `fixed` or `broken` cases, optionally by stable ID |
 | `--ime-config` | *(disabled)* | JSON file with IME sources, browser scenarios, and required coverage |
 | `--locale` | auto | Single expected locale code (e.g. `zh-TW`, `ja`, `de`, `ar`) |
-| `--locales` | *(single)* | Comma-separated locale matrix (e.g. `en,ja,zh-Hant,de,ar`) |
+| `--locales` | *(single)* | Comma-separated locale matrix (e.g. `en,ja,zh-Hant,de,ar`). Expands page checks (locale × viewport) and Synthetic IME jobs. Scenario Doctors are not expanded; each uses its configured `environment` |
 | `--locale-mode` | `none` / `query` | `none`, `query`, `path`, `cookie`, or `storage` |
 | `--locale-param` | `lang` | Query param, cookie name, or `localStorage` key |
 | `--viewports` | `1280x800,390x844` | Comma-separated `WxH` viewport list |
-| `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing (page checks run once per viewport; `--locales` still applies to IME and scenario jobs) |
+| `--pseudo-loc` / `--pseudo` | `false` | Inject +35% text & placeholder expansion before probing (Page checks run once per viewport under pseudo-localization. `--locales` expands Synthetic IME jobs; Scenario Doctors use each scenario's configured environment.) |
 | `--ready-selector` | *(disabled)* | Wait up to 10 seconds for the first visible match of a page-ready marker |
 | `--wait-ms` | `150` | Extra settle delay before waiting for fonts (0–30000 ms) |
 | `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
