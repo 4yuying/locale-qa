@@ -2,19 +2,28 @@
 
 [![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
 
-**개발자와 코딩 에이전트를 위한 다국어 웹 테스트 도구.**
+**다른 언어에서만 나타나는 버그를 잡으세요.**
 
-*언어를 바꿨을 때 앱이 어떻게 동작하는지 테스트하세요.*
+*개발자와 코딩 에이전트를 위한 다국어 웹 테스트로, 재현 가능한 증거를 통해 결함을 조사하고 수정을 검증합니다.*
+
+[라이브 인터랙티브 데모](https://locale-qa.4yuying.tech/ko/#layout-example) · [빠른 시작](#빠른-시작) · [CI 연동 문서](./references/ci-integration.md) · [쇼케이스](./references/showcase.md)  
+언어: [English](./README.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
 
 Locale QA는 Playwright, Chromium, Chrome DevTools Protocol(CDP) 기반의 로컬 CLI 테스트 도구입니다. 언어와 지역 설정에 따른 텍스트 표시, 입력, 데이터 저장, 사용자 흐름, 접근성 동작을 검사하고 재현 가능한 JSON 보고서와 선택적 요소 캡처를 생성해 개발자와 코딩 에이전트가 원인을 파악하고 수정 결과를 다시 검증할 수 있도록 돕습니다.
 
-[English](./README.md) · [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md)
-
 기존 설치와 스크립트 호환성을 위해 npm 패키지 이름, CLI 명령 이름, 스킬 ID는 `locale-layout-qa`를 유지합니다. Node.js 22 이상이 필요합니다.
 
-[![Locale QA 커버 배너: 태그라인과 함께 독일어 버튼 잘림을 보여 주는 빨간 테두리 캡처(TEXT_TRUNCATED +108px, exit 1) 및 개발자 수정 후 통과 화면(0 critical, exit 0)](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA 커버 배너: 독일어 버튼 잘림을 보여 주는 빨간 테두리 캡처(TEXT_TRUNCATED +108px, exit 1) 및 개발자 수정 후 통과 화면(0 critical, exit 0)](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42초 제품 소개 영상:** [MP4 열기 / 다운로드](./references/media/locale-qa-intro.mp4) (`1280×720`) · 자막: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [비주얼 쇼케이스 및 자료 목록](./references/showcase.md)
+> **42초 제품 소개 영상:** [MP4 열기 / 다운로드](./references/media/locale-qa-intro.mp4) (`1280×720`) · 자막: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [온라인 인터랙티브 데모 체험](https://locale-qa.4yuying.tech/ko/#layout-example)
+
+### 하나의 CLI, 3단계 검증 계층
+
+| 계층 | 실행 방식 | 검증 범위 |
+| --- | --- | --- |
+| **1. URL 직접 검사** | `--url <url>` (설정 불필요) | 레이아웃 넘침, 말줄임 잘림, 요소 겹침, CJK 글꼴, 번역 키 노출, 미치환 변수, RTL 방향, 미처리 JS `pageerror` |
+| **2. 시나리오 상태 검사** | `--ime-config` / `--scenario-config` | 합성 IME 조합, 지역 숫자/날짜/DST, 유니코드 `api_readback` 재조회, 사용자 흐름, CDP 계산 접근성 |
+| **3. 에이전트 & CI 게이트** | `--json`, `--crop-dir`, `--require-coverage` | 순수 JSON stdout, 선택자·픽셀 예산 증거, 명시적 커버리지 보고, 일관된 종료 코드(`0` / `1` / `2`) |
 
 ---
 
@@ -43,7 +52,7 @@ npm ci
 npx playwright install chromium
 ```
 
-- `4yuying/locale-qa`가 비공개인 동안에는 인증된 방법(예: `gh repo clone 4yuying/locale-qa`)으로 클론하세요. Linux / CI 환경에서는 `npx playwright install --with-deps chromium`과 `fonts-noto-cjk` 설치가 필요합니다.
+- `4yuying/locale-qa`가 비공개인 동안에는 인증된 방법(예: `gh repo clone 4yuying/locale-qa`)으로 클론하세요. 최초 `npx playwright install chromium` 실행 시 Chromium을 한 번 다운로드하며 소요 시간은 네트워크 속도에 따라 다릅니다. Linux / CI 환경에서는 `npx playwright install --with-deps chromium`과 `fonts-noto-cjk` 설치가 필요합니다. 설치가 끝나면 `broken.html` → `fixed.html` 첫 실행은 몇 초 만에 완료됩니다.
 - **터미널 1**(`locale-qa/` 내부)에서 `npm run serve:demo`를 실행합니다(4173 포트가 사용 중이면 `PORT=4174 npm run serve:demo`).
 - **터미널 2**(같은 `locale-qa/` 내부)에서 첫 검사를 실행합니다:
 

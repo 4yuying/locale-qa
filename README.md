@@ -2,19 +2,28 @@
 
 [![CI](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/4yuying/locale-qa/actions/workflows/ci.yml?query=branch%3Amain)
 
-**Multilingual web testing for developers and coding agents.**
+**Catch bugs that only appear in another language.**
 
-*Test how your app behaves across languages.*
+*Multilingual web testing for developers and coding agents, with reproducible evidence to investigate failures and verify fixes.*
+
+[Live interactive demo](https://locale-qa.4yuying.tech/?lang=en#layout-example) · [Quick start](#quick-start) · [Docs & CI](./references/ci-integration.md) · [Showcase](./references/showcase.md)  
+Languages: [繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
 
 Locale QA is a local CLI testing tool built on Playwright, Chromium, and Chrome DevTools Protocol (CDP). It checks how web apps render translated text, handle input, preserve localized data, and complete user journeys across locales—producing reproducible JSON reports, terminal summaries, and optional element crops so developers and coding agents can investigate failures and re-verify fixes.
 
-[繁體中文](./README.zh-TW.md) · [日本語](./README.ja.md) · [한국어](./README.ko.md)
-
 The npm package, CLI bin, and skill ID retain the name `locale-layout-qa` for compatibility with existing installations and scripts. Requires Node.js 22 or later.
 
-[![Locale QA cover banner with tagline 'Test how your app behaves across languages.' alongside a real red-boxed crop of a clipped German button failing with TEXT_TRUNCATED (+108px, exit 1) and the fixed demo passing with 0 critical issues (exit 0) after developer or agent edits](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
+[![Locale QA cover banner alongside a real red-boxed crop of a clipped German button failing with TEXT_TRUNCATED (+108px, exit 1) and the fixed demo passing with 0 critical issues (exit 0) after developer or agent edits](./references/images/locale-qa-cover.png)](./references/media/locale-qa-intro.mp4)
 
-> **42-second product intro:** [Watch / download MP4](./references/media/locale-qa-intro.mp4) (`1280×720`) · Subtitles: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [Visual Showcase & All Assets](./references/showcase.md)
+> **42-second product intro:** [Watch / download MP4](./references/media/locale-qa-intro.mp4) (`1280×720`) · Subtitles: [English (.srt)](./references/media/locale-qa-intro.en.srt) · [繁體中文 (.srt)](./references/media/locale-qa-intro.zh-TW.srt) · [Try the interactive demo online](https://locale-qa.4yuying.tech/?lang=en#layout-example)
+
+### Three layers, one CLI
+
+| Layer | How you run it | What it gives you |
+| --- | --- | --- |
+| **1. Direct URL checks** | `--url <url>` (zero config) | Layout overflow, ellipsis clipping, sibling collisions, CJK font forensics, leaked keys, unresolved placeholders, RTL direction, and uncaught JS `pageerror` |
+| **2. Configured stateful checks** | `--ime-config` / `--scenario-config` | Synthetic IME composition, localized numbers/dates/DST, Unicode `api_readback` round-trips, user journeys, and CDP computed accessibility |
+| **3. Coding agents & CI gates** | `--json`, `--crop-dir`, `--require-coverage` | Pure JSON stdout, selector + pixel-budget evidence, explicit coverage reports, and deterministic exit codes (`0` / `1` / `2`) |
 
 ---
 
@@ -46,7 +55,7 @@ npx playwright install chromium
 ```
 
 - While `4yuying/locale-qa` is private, clone with authenticated access (for example `gh repo clone 4yuying/locale-qa` or SSH).
-- On Linux or CI runners, run `npx playwright install --with-deps chromium` and install CJK sans-serif fonts such as `fonts-noto-cjk` so CJK font forensics reflects sans-serif rendering.
+- First-time `npx playwright install chromium` downloads Chromium once (duration depends on your network). On Linux or CI runners, run `npx playwright install --with-deps chromium` and install CJK sans-serif fonts such as `fonts-noto-cjk` so CJK font forensics reflects sans-serif rendering. Once dependencies and Chromium are ready, running the `broken.html` → `fixed.html` pair below takes only a few seconds.
 
 2. **Start the built-in loopback demo server** in **Terminal 1** (inside `locale-qa/`):
 
