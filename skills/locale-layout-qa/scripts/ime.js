@@ -219,7 +219,7 @@ export async function runImeBrowserJob({ browser, browserError, openContext, job
         };
       }
       const result = { ...base, ...await runImeScenario(page, scenario) };
-      if (options.screenshotDir && result.outcome === 'failed') {
+      if (options.screenshotDir && hasMismatch(result)) {
         const suffix = options.runId ? `-${options.runId}` : '';
         const filename = `ime-${index + 1}-${scenario.id}-${vp.label}${suffix}.png`;
         const screenshotPath = path.join(options.screenshotDir, filename);
@@ -239,8 +239,12 @@ export async function runImeBrowserJob({ browser, browserError, openContext, job
   }
 }
 
+function hasMismatch(result) {
+  return result.outcome === 'failed' || result.assertionOutcome === 'failed';
+}
+
 export function imeRuntimeIssue(result, scenario) {
-  if (result.outcome !== 'failed') return null;
+  if (!hasMismatch(result)) return null;
   const { environment, screenshotPath } = result;
   return {
     probe: 'ime',
