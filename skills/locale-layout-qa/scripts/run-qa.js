@@ -147,7 +147,7 @@ scenario's own "environment" (--locales does not expand them).
                              Use only a selector that exists in your app; omit it otherwise
   --wait-ms <MS>             Extra page settle delay before waiting for fonts (0-30000, default: 150)
   --concurrency <N>          Parallel browser contexts for matrix runs (1-8, default: 2)
-  --ignore-selector <CSS>    CSS selector to exclude from geometry checks
+  --ignore-selector <CSS>    CSS selector to exclude from geometry and layout checks
   --ignore-code <C1,C2,...>  Comma-separated defect codes to suppress (e.g. PARENT_BOUNDS_ESCAPE)
   --out <FILE>               Write JSON report to file
   --json                     Print only JSON to stdout (use node directly or npm run --silent qa)

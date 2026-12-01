@@ -61,7 +61,7 @@ This command needs no changes to your app. If your app does not switch language 
 
 | Invocation | What actually runs | How to verify coverage |
 | --- | --- | --- |
-| Bare `--url` (default `--checks locale`) | Read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution | Inspect `localeCoverage.status`, `localeCoverage.completedRuns / plannedRuns`, and per-run `probes` |
+| Bare `--url` (default `--checks locale`) | Read-only page probes (`network`, `geometry`, `layout`, `font-forensics`, `integrity`; see [layout health rules](./layout-health.md)) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution | Inspect `localeCoverage.status`, `localeCoverage.completedRuns / plannedRuns`, and per-run `probes` |
 | `--checks ime --ime-config <file>` | Static AST scan on configured `sourceFiles` + synthetic DOM composition scenarios on configured `scenarios` | Inspect `ime.coverage.static` and `ime.coverage.synthetic`; `native` stays `unsupported` (manual OS verification) |
 | `--checks data,unicode,journey,a11y --scenario-config <file>` | Only the scenarios configured in your JSON file for the selected modules | Inspect `scenarios.coverage.<module>` (`completed / planned`); pass `--require-coverage` or declare `"requiredCoverage"` in JSON |
 | Locale matrix | Page checks run per locale × viewport; Synthetic IME runs per scenario × locale × viewport; Scenario Doctors run per scenario × viewport in each scenario's own `environment` (`--locales` does not repeat them per locale) | Compare `localeCoverage.plannedRuns`, `ime.coverage.synthetic.plannedRuns`, and `scenarios.coverage.<module>.planned` with what you expected |

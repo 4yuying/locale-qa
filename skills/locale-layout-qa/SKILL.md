@@ -1,6 +1,6 @@
 ---
 name: locale-layout-qa
-description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification. Scenario doctors cover locale data, Unicode and international forms, user journeys, and multilingual accessibility.
+description: Multilingual UI layout QA and closed-loop repair with Playwright and Chrome DevTools Protocol (CDP). Detects overflow, collisions, CJK font fallback, translation and RTL defects, plus layout health problems: the element causing horizontal scroll, controls covered by fixed layers, text over images, orphaned words, wrapped menus, crushed boxes, broken or stretched images, silently clipped text and invisible text. IME Doctor checks composition handling on text inputs through source analysis, configured browser scenarios, and manual verification. Scenario doctors cover locale data, Unicode and international forms, user journeys, and multilingual accessibility.
 license: MIT
 compatibility: Requires Node.js 22+, npm, and Playwright Chromium (run `npm ci` and `npx playwright install chromium` inside the skill directory; on Linux, install `fonts-noto-cjk` for CJK checks).
 ---
@@ -71,15 +71,21 @@ Follow this exact priority order when fixing issues reported by `run-qa.js`:
    - Allow wrapping (`white-space: normal; overflow-wrap: anywhere;`) or flex wrapping (`flex-wrap: wrap; gap: ...`).
    - Add `min-width: 0` on flex/grid children that overflow their parent.
    - Replace physical margins/paddings with CSS Logical Properties (`margin-inline-start`, `padding-inline-end`, `text-align: start`).
-3. **Fix Document Language, Direction & Font Stacks** (`font-forensics` & `rtl` issues):
+3. **Fix Layout Health Findings** (`layout` issues; see [references/layout-health.md](./references/layout-health.md) for every rule, its guards and fixes):
+   - `HORIZONTAL_SCROLL_CULPRIT`: constrain the named element (`max-width: 100%`, `min-width: 0` on flex/grid children, `overflow-wrap: anywhere`, or `overflow-x: auto` around tables and code); fix the culprit before `PAGE_HORIZONTAL_OVERFLOW`, which it causes.
+   - `INTERACTIVE_OCCLUDED`: read `occludedBy` and `occludedElements`; add `scroll-padding-top` / top padding for fixed headers, move floating buttons, or fix the stacking context.
+   - `TEXT_IMAGE_COLLISION`, `CRUSHED_ELEMENT`, `NAV_UNINTENDED_WRAP`, `ORPHAN_WRAP`: reserve space with `gap` / padding, add `min-width` or `flex-shrink: 0`, collapse menus at narrow widths, use `text-wrap: balance`.
+   - `BROKEN_IMAGE`, `IMAGE_ASPECT_DISTORTION`: fix asset paths; add `object-fit: cover` or keep one dimension `auto`.
+   - `SILENT_CLIPPING`, `INVISIBLE_TEXT`: replace fixed heights with `min-height` (or use ellipsis / `line-clamp` when truncation is intended); set text colors for every theme.
+4. **Fix Document Language, Direction & Font Stacks** (`font-forensics` & `rtl` issues):
    - Consult `references/cjk-and-rtl-playbook.md` for locale-scoped font stacks and RTL checklists.
    - Set accurate `<html lang="...">` (`zh-TW`/`zh-Hant`, `zh-CN`/`zh-Hans`, `ja`, `de`, `ar`) and `button, input { font-family: inherit; }`.
    - Add `dir="rtl"` on `<html>` (or RTL containers) when rendering Arabic, Hebrew, or Persian.
-4. **Fix i18n Integrity & Targeted Copy Trimming** (`integrity` issues):
+5. **Fix i18n Integrity & Targeted Copy Trimming** (`integrity` issues):
    - Replace leaked raw i18n keys in text nodes, `<input placeholder>`, button-type `<input value>`, and `aria-label`.
    - Ensure all interpolation placeholders (`{userName}`, `{{count}}`, `{0}`, `${var}`, `%s`, `%d`) are bound at runtime.
    - Only shorten copy if CSS cannot accommodate the text at the target viewport, guided by `issue.pixelBudget`.
-5. **Re-verify the fix**. Rerun with the same arguments and check the exit code, the expected matrix rows, and any selected `ime.coverage` and `scenarios.coverage`. Confirm the affected check ran and passed. Review missing coverage, unsupported checks, and execution errors before reporting completion.
+6. **Re-verify the fix**. Rerun with the same arguments and check the exit code, the expected matrix rows, and any selected `ime.coverage` and `scenarios.coverage`. Confirm the affected check ran and passed. Review missing coverage, unsupported checks, and execution errors before reporting completion.
 
 ## IME Doctor repair loop
 
@@ -119,8 +125,8 @@ See the [scenario guide](./references/scenario-doctors.md) for adapters, evidenc
 | `--ready-selector` | *(disabled)* | Wait up to 10 seconds for the first visible match of a page-ready marker |
 | `--wait-ms` | `150` | Extra settle delay before waiting for fonts (0–30000 ms) |
 | `--concurrency` | `2` | Parallel browser contexts for matrix runs (`1`–`8`) |
-| `--ignore-selector` | *(none)* | CSS selector to exclude from geometry probes |
-| `--ignore-code` | *(none)* | Comma-separated defect codes to suppress (e.g. `PARENT_BOUNDS_ESCAPE`) |
+| `--ignore-selector` | *(none)* | CSS selector to exclude from geometry and layout probes |
+| `--ignore-code` | *(none)* | Comma-separated defect codes to suppress (e.g. `PARENT_BOUNDS_ESCAPE`, `ORPHAN_WRAP`) |
 | `--out` | *(disabled)* | Write full JSON report to file (auto-creates parent dirs) |
 | `--json` | `false` | Print pure JSON report directly to stdout (ideal for single-turn agent runs) |
 | `--crop-dir` | *(disabled)* | Save 24px-padded red-boxed element crops for failing nodes |

@@ -2,6 +2,26 @@
 
 All notable changes to Locale QA (`locale-layout-qa`) are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- **Layout health probe (`layout`).** A new read-only page probe runs with every `--url` audit, after `geometry`, once per locale × viewport. It adds ten finding codes, documented with their detection rules, false-positive guards and fixes in [references/layout-health.md](references/layout-health.md):
+  - `HORIZONTAL_SCROLL_CULPRIT` (critical): names the element that makes the page scroll sideways, where the overflow starts, with `excessPx`. Unbreakable text (long URLs, `<pre>`) is detected through its line boxes. Content inside fixed layers or scroll containers is ignored. RTL pages are checked on the left edge.
+  - `INTERACTIVE_OCCLUDED` (critical): links, buttons and form controls whose center is covered by another layer (`elementsFromPoint`), such as a fixed header over a hero button or a floating chat button over a submit button. Controls below the fold are scrolled into view first. Findings are grouped by covering layer with `occludedBy` and `occludedElements`.
+  - `TEXT_IMAGE_COLLISION` (critical when overlapping, warning when touching with a 0–2px gap): text line boxes against `<img>` and `<svg>` of at least 24px. Captions over large hero images and positioned badges are not reported.
+  - `ORPHAN_WRAP` (warning): headings, header and nav links, and buttons whose last line is one word (or at most 2 CJK characters) narrower than 25% of the container. Uses `Intl.Segmenter`, so CJK text is handled.
+  - `NAV_UNINTENDED_WRAP` (warning): a horizontal site-header or primary navigation menu that breaks onto a second row. Footer and in-content link groups are allowed to wrap.
+  - `CRUSHED_ELEMENT` (warning): a text box narrower than twice its font size whose text breaks across 3 or more lines.
+  - `BROKEN_IMAGE` (critical) and `IMAGE_ASPECT_DISTORTION` (warning, more than 15% off the natural ratio with `object-fit: fill`).
+  - `SILENT_CLIPPING` (warning): `overflow: hidden` containers without ellipsis that visibly cut a line of text in half.
+  - `INVISIBLE_TEXT` (warning): text with a contrast ratio below 2.0:1 against its composited background, such as dark-mode text left at its light-mode color.
+- `localeCoverage.runs[].probes` now includes `layout`. `--ignore-selector` and `--ignore-code` apply to the new rules.
+
+### Tests
+
+- Added `scripts/test-layout.js`: a precision page with a defect and legitimate look-alikes for every rule (hero captions, avatar badges, footer and in-content navigation, scroll containers, carousels, ellipsis, SVGs without intrinsic size, tracking pixels, gradient backgrounds), checked at 390x844 and 1280x800, plus `--ignore-code` / `--ignore-selector` coverage.
+
 ## 1.0.2 — 2026-11-30
 
 ### Fixed
