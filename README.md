@@ -18,13 +18,13 @@
   <a href="#what-it-checks">What it checks</a> ·
   <a href="./references/showcase.md">Videos &amp; showcase</a> ·
   <a href="./references/ci-integration.md">Own app &amp; CI</a> ·
-  <a href="https://locale-qa.4yuying.tech/?lang=en#layout-example">Website</a><br>
+  <a href="https://locale-qa.4yuying.tech/#layout-example">Website</a><br>
   <a href="./README.zh-TW.md">繁體中文</a> · <a href="./README.ja.md">日本語</a> · <a href="./README.ko.md">한국어</a>
 </p>
 
-[![Locale QA cover: a clipped German button reported as TEXT_TRUNCATED with exit code 1, then the fixed demo passing with 0 critical findings and exit code 0. Click to watch the 42-second intro video on the Locale QA website.](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/?lang=en#videos)
+[![Locale QA cover: a clipped German button reported as TEXT_TRUNCATED with exit code 1, then the fixed demo passing with 0 critical findings and exit code 0. Click to watch the 42-second intro video on the Locale QA website.](./references/images/locale-qa-cover.png)](https://locale-qa.4yuying.tech/#videos)
 
-<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/?lang=en#videos">Watch the 42-second intro with subtitles</a> on the Locale QA website · <a href="./references/media/locale-qa-intro.mp4">MP4 file in this repo</a> (GitHub shows a download link, not a player) · Subtitles: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
+<p align="center"><sub>▶ <a href="https://locale-qa.4yuying.tech/#videos">Watch the 42-second intro with subtitles</a> on the Locale QA website · <a href="./references/media/locale-qa-intro.mp4">MP4 file in this repo</a> (GitHub shows a download link, not a player) · Subtitles: <a href="./references/media/locale-qa-intro.en.srt">English</a> · <a href="./references/media/locale-qa-intro.zh-TW.srt">繁體中文</a></sub></p>
 
 Locale QA runs Playwright, Chromium and the Chrome DevTools Protocol (CDP) against your pages and configured user flows. It writes a terminal summary, a JSON report and optional element crops, and exits `0`, `1` or `2` so the same command works by hand, in CI, or for a coding agent. It reports problems; it does not change your code.
 
@@ -228,7 +228,7 @@ Then check my web app in /path/to/my-web-app:
 
 | Resource | What you get |
 | --- | --- |
-| **Getting-started tutorial (2:30)** | [Watch on the website](https://locale-qa.4yuying.tech/?lang=en#videos) · [MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN](./references/media/locale-qa-tutorial.en.srt) / [繁中](./references/media/locale-qa-tutorial.zh-TW.srt) |
+| **Getting-started tutorial (2:30)** | [Watch on the website](https://locale-qa.4yuying.tech/#videos) · [MP4](./references/media/locale-qa-tutorial.mp4) · [Written steps (EN & 繁體中文)](./references/getting-started-tutorial.md) · Subtitles: [EN](./references/media/locale-qa-tutorial.en.srt) / [繁中](./references/media/locale-qa-tutorial.zh-TW.srt) |
 | **Showcase & media index** | [references/showcase.md](./references/showcase.md): videos, GIFs, annotated screenshots, gallery cards, diagrams, and where each asset lives |
 | **Bug Casebook (22 pairs)** | [references/locale-bug-casebook.md](./references/locale-bug-casebook.md): `broken` vs `fixed` fixtures for `data`, `unicode`, `journey` and `a11y` |
 | **Scenario & IME guides** | [Scenario Doctors](./references/scenario-doctors.md) · [Minimal scenario JSON](./references/scenario-example.json) · [External app scenarios](./references/examples/external-app-scenarios.json) · [IME Doctor](./references/ime-doctor.md) |
