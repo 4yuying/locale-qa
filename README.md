@@ -5,8 +5,8 @@
 <h1 align="center">Locale QA</h1>
 
 <p align="center">
-  <strong>Catch bugs that only appear in another language.</strong><br>
-  A local CLI that checks web apps across locales and reports reproducible evidence for developers and coding agents.
+  <strong>Catch broken layouts and language bugs, in every language you ship.</strong><br>
+  A local CLI that checks your current page for broken layout, and your other locales for language bugs, then reports reproducible evidence for developers and coding agents.
 </p>
 
 <p align="center">
@@ -117,7 +117,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 | Area | Examples | Mode |
 | --- | --- | --- |
-| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs | Direct URL (`--url`) |
+| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs; [layout health](./references/layout-health.md): the element causing horizontal scroll, covered controls, text over images, wrapped menus, broken images, clipped and invisible text | Direct URL (`--url`) |
 | Translation integrity | Leaked i18n keys (text, placeholders, button `<input value>`, `aria-label`), unresolved placeholders (`{name}`, `{{count}}`, `{0}`, `%s`, ICU), U+FFFD corruption, and RTL direction | Direct URL (`--url`) |
 | IME input | Static JS/TS/JSX/TSX scan plus synthetic IME scenarios for premature submit/dismiss, draft rewrite, and focus loss | `--ime-config` |
 | Numbers & dates | Canonical decimals, localized separators, currency, percentage scale, unit conversion, calendar dates, instants, and DST transitions | `--scenario-config` (`data`) |
@@ -158,7 +158,7 @@ This works on an unmodified app. If your app does not switch language with `?lan
 
 - `--out`, `--crop-dir`, `--screenshot-dir`, `--scenario-config`, and `--ime-config` resolve relative to your **current working directory**. Inside config JSON files, `"adapter"` and `"sourceFiles"` resolve relative to the config file itself.
 - **Optional:** `--ready-selector '<CSS>'` waits up to 10 seconds for the first visible match before page probes. Use it only when translations or client bundles load asynchronously, and only with a selector that **already exists** in your app (for example `--ready-selector '[data-i18n-ready]'`). A selector that never appears ends the run with exit `2`.
-- Bare `--url` runs read-only page probes (`network`, `geometry`, `font-forensics`, `integrity`) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution. IME and stateful data/Unicode/journey/a11y checks require `--ime-config` or `--scenario-config`.
+- Bare `--url` runs read-only page probes (`network`, `geometry`, `layout`, `font-forensics`, `integrity`; the [layout health rules](./references/layout-health.md) find the element causing horizontal scroll, covered buttons, text over images, broken or stretched images and more) plus uncaught JS `pageerror` collection across navigation, readiness, and probe execution. IME and stateful data/Unicode/journey/a11y checks require `--ime-config` or `--scenario-config`.
 - `--checks all` runs page checks plus every **configured** IME/scenario module; unconfigured modules report `not_configured`, and the gate line shows `partial coverage` with their names (JSON: `gate.coverage: "partial"`, `gate.incompleteChecks`). Exit stays `0` unless you enforce modules with `--require-coverage` (or `"requiredCoverage"` in JSON).
 - `--pseudo-loc` runs page checks once per viewport on pseudo-localized text; combined with `--locales`, the locale list still expands Synthetic IME jobs (the report says so in `checks.locale.detail`).
 - After fixing issues in your app, re-run the **exact same command** and confirm `exit 0` and clean `coverage`.

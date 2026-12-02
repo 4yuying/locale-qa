@@ -1,7 +1,7 @@
 {
   "name": "locale-layout-qa",
-  "version": "1.0.2",
-  "description": "Multilingual web testing for developers and coding agents.",
+  "version": "1.1.0",
+  "description": "Layout and multilingual web testing for developers and coding agents.",
   "type": "module",
   "bin": {
     "locale-layout-qa": "./scripts/run-qa.js"
@@ -12,7 +12,7 @@
     "sync:skill": "node scripts/sync-skill.js",
     "check:skill": "node scripts/sync-skill.js --check",
     "test": "npm run check:skill && npm run check:docs && npm run test:demo && npm run test:ime && npm run test:scenarios",
-    "test:demo": "node scripts/test-demo.js && node --test scripts/test-runner.js scripts/test-geometry.js",
+    "test:demo": "node scripts/test-demo.js && node --test scripts/test-runner.js scripts/test-geometry.js scripts/test-layout.js",
     "test:ime": "node --test scripts/test-ime-static.js scripts/test-ime.js scripts/test-ime-demo.js",
     "test:scenarios": "node --test scripts/test-doctor-*.js scripts/test-scenarios.js scripts/test-execution-errors.js",
     "check:docs": "node scripts/check-docs.js"

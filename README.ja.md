@@ -5,7 +5,7 @@
 <h1 align="center">Locale QA</h1>
 
 <p align="center">
-  <strong>別の言語だけで起きるバグを見つける。</strong><br>
+  <strong>レイアウト崩れと言語のバグを、公開するすべての言語で見つける。</strong><br>
   開発者とコーディングエージェント向けの多言語 Web テスト。再現可能な証拠で不具合を調査し、修正を再検証できます。
 </p>
 

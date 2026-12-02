@@ -36,7 +36,7 @@ export function summarizeChecks({ localeCoverage, ime, scenarios, pseudoNote }) 
   const checks = {};
   if (localeCoverage) {
     const contentSkipped = localeCoverage.runs.filter(({ probes }) =>
-      probes && ['geometry', 'integrity'].some((probe) => probes[probe] === 'skipped')).length;
+      probes && ['geometry', 'layout', 'integrity'].some((probe) => probes[probe] === 'skipped')).length;
     const partialLoads = localeCoverage.runs.filter(({ loadComplete }) => loadComplete === false).length;
     const complete = localeCoverage.status !== 'execution_error' &&
       localeCoverage.completedRuns === localeCoverage.plannedRuns && contentSkipped === 0 && partialLoads === 0;

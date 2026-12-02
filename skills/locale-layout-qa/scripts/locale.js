@@ -3,6 +3,7 @@ import {
   annotateIssuesOnPage, bounded, captureDefectCrop, describePageError, formatBrowserError, screenshotOptions
 } from './evidence.js';
 import { runGeometryProbe } from './probes/geometry.js';
+import { runLayoutProbe } from './probes/layout.js';
 import { runFontForensicsProbe } from './probes/font-forensics.js';
 import { applyPseudoLocalization, runIntegrityProbe } from './probes/integrity.js';
 
@@ -20,7 +21,7 @@ export async function runLocaleJob(browser, job, {
   const location = { locale, viewport: vp.label, url: targetUrl };
   const coverage = {
     ...location, status: 'execution_error',
-    probes: { network: 'skipped', geometry: 'skipped', 'font-forensics': 'skipped', integrity: 'skipped' }
+    probes: { network: 'skipped', geometry: 'skipped', layout: 'skipped', 'font-forensics': 'skipped', integrity: 'skipped' }
   };
   const issues = [];
   const errors = [];
@@ -119,6 +120,7 @@ export async function runLocaleJob(browser, job, {
         await bounded(page.evaluate(() => document.fonts?.ready), 'Waiting for page fonts');
 
         await check('geometry', () => runGeometryProbe(page, { ignoreSelector: options.ignoreSelector || '' }));
+        await check('layout', () => runLayoutProbe(page, { ignoreSelector: options.ignoreSelector || '' }));
         if (!pseudoLoc) await check('font-forensics', () => runFontForensicsProbe(page, activeLocale));
         await check('integrity', () => runIntegrityProbe(page, { locale: activeLocale, isPseudo: pseudoLoc }));
       }
@@ -184,7 +186,7 @@ export async function runLocaleJob(browser, job, {
 export function summarizeLocaleRuns(jobs, results) {
   const runs = results.length ? results.map(({ coverage }) => coverage) : jobs.map((job) => ({
     locale: job.locale, viewport: job.vp.label, url: job.targetUrl, status: 'execution_error',
-    probes: { network: 'skipped', geometry: 'skipped', 'font-forensics': 'skipped', integrity: 'skipped' }
+    probes: { network: 'skipped', geometry: 'skipped', layout: 'skipped', 'font-forensics': 'skipped', integrity: 'skipped' }
   }));
   return {
     status: runs.find(({ status }) => status === 'execution_error') ? 'execution_error'

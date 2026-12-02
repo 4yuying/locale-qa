@@ -5,7 +5,7 @@
 <h1 align="center">Locale QA</h1>
 
 <p align="center">
-  <strong>다른 언어에서만 나타나는 버그를 잡으세요.</strong><br>
+  <strong>깨진 레이아웃과 언어 버그를, 배포하는 모든 언어에서 잡으세요.</strong><br>
   개발자와 코딩 에이전트를 위한 다국어 웹 테스트로, 재현 가능한 증거를 통해 결함을 조사하고 수정을 검증합니다.
 </p>
 
