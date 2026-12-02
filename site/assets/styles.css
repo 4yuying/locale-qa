@@ -228,6 +228,12 @@ section[id] {
   text-decoration: none;
 }
 
+.brand-mark {
+  flex: none;
+  align-self: center;
+  border-radius: 7px;
+}
+
 .brand-name {
   font-size: 1.45rem;
   font-weight: 750;

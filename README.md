@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA logo: a globe inside a magnifying glass">
+  <img src="./references/images/locale-qa-logo.png" width="88" height="88" alt="Locale QA logo: the letters A and 文 inside an inspection frame with a green check">
 </p>
 
 <h1 align="center">Locale QA</h1>
