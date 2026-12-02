@@ -1,18 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <style>
-    .bg { fill: #20252b; }
-    .ring { stroke: #f4f6f8; }
-    .accent { stroke: #89b4fa; fill: #89b4fa; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #181825; }
-      .ring { stroke: #cdd6f4; }
-      .accent { stroke: #89b4fa; fill: #89b4fa; }
-    }
-  </style>
-  <rect class="bg" width="64" height="64" rx="14" />
-  <circle class="ring" cx="28" cy="30" r="14" fill="none" stroke-width="3.2" />
-  <ellipse class="ring" cx="28" cy="30" rx="6.5" ry="14" fill="none" stroke-width="2.4" />
-  <line class="ring" x1="14" y1="30" x2="42" y2="30" stroke-width="2.4" />
-  <path class="accent" d="M39 41 L51 53" fill="none" stroke-width="4" stroke-linecap="round" />
-  <rect class="accent" x="42" y="13" width="11" height="11" rx="2.5" fill="none" stroke-width="2.5" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Locale QA logo">
+  <title>Locale QA</title>
+  <rect width="240" height="240" rx="54" fill="#20252b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 80 V58 a18 18 0 0 1 18-18 H80 M160 40 H182 a18 18 0 0 1 18 18 V80 M80 200 H58 a18 18 0 0 1-18-18 V160" stroke="#89b4fa" stroke-width="11"/>
+    <path d="M62 156 L86 82 L110 156 M71 131 H101" stroke="#f4f6f8" stroke-width="13"/>
+    <path d="M148 70 V82 M122 94 H174 M136 96 C 144 124 154 142 176 156 M162 96 C 154 124 144 142 122 156" stroke="#f4f6f8" stroke-width="12"/>
+  </g>
+  <circle cx="182" cy="182" r="40" fill="#20252b"/>
+  <circle cx="182" cy="182" r="32" fill="#a6e3a1"/>
+  <path d="M167 183 L178 194 L198 170" fill="none" stroke="#20252b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
