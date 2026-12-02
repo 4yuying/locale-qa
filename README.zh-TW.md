@@ -5,7 +5,7 @@
 <h1 align="center">Locale QA</h1>
 
 <p align="center">
-  <strong>抓出只在其他語言才會出現的 Bug。</strong><br>
+  <strong>抓出版面破版與多語系 Bug，你發佈的每一種語言都適用。</strong><br>
   給開發者與程式開發代理（coding agent）的多語系網頁測試工具，提供可重現證據來調查失敗並驗證修復。
 </p>
 

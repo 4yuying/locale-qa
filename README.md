@@ -5,8 +5,8 @@
 <h1 align="center">Locale QA</h1>
 
 <p align="center">
-  <strong>Catch bugs that only appear in another language.</strong><br>
-  A local CLI that checks web apps across locales and reports reproducible evidence for developers and coding agents.
+  <strong>Catch broken layouts and language bugs, in every language you ship.</strong><br>
+  A local CLI that checks your current page for broken layout, and your other locales for language bugs, then reports reproducible evidence for developers and coding agents.
 </p>
 
 <p align="center">
@@ -117,7 +117,7 @@ npm run qa -- --url http://127.0.0.1:4173/fixed.html \
 
 | Area | Examples | Mode |
 | --- | --- | --- |
-| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs | Direct URL (`--url`) |
+| Layout & fonts | Horizontal/vertical overflow, ellipsis truncation, sibling collisions, `<html lang>`, unintended CJK serif fallback, and missing glyphs; [layout health](./references/layout-health.md): the element causing horizontal scroll, covered controls, text over images, wrapped menus, broken images, clipped and invisible text | Direct URL (`--url`) |
 | Translation integrity | Leaked i18n keys (text, placeholders, button `<input value>`, `aria-label`), unresolved placeholders (`{name}`, `{{count}}`, `{0}`, `%s`, ICU), U+FFFD corruption, and RTL direction | Direct URL (`--url`) |
 | IME input | Static JS/TS/JSX/TSX scan plus synthetic IME scenarios for premature submit/dismiss, draft rewrite, and focus loss | `--ime-config` |
 | Numbers & dates | Canonical decimals, localized separators, currency, percentage scale, unit conversion, calendar dates, instants, and DST transitions | `--scenario-config` (`data`) |

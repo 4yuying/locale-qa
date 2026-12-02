@@ -2,7 +2,12 @@
 
 All notable changes to Locale QA (`locale-layout-qa`) are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.1.0 — 2026-12-03
+
+### Changed
+
+- New subtitle in the READMEs, website and cover: "Catch broken layouts and language bugs, in every language you ship." Locale QA checks the page you already have for broken layout, not only other languages.
+- New logo, used for the README, favicon, home-screen icon and website header.
 
 ### Added
 
